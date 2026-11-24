@@ -7,7 +7,10 @@ Cada ítem indica el archivo afectado y el fix recomendado.
 
 ## 🔴 Críticos (resolver cuanto antes)
 
-### 1. La API key de OpenAI se entrega a cualquiera
+### 1. La API key de OpenAI se entrega a cualquiera — ✅ RESUELTO (2026-11-24)
+Se borró `transcribe.js`. El audio se comprime en el navegador y se transcribe por tramos
+vía `transcribir.js`, con la key en el servidor. **Hay que rotar la key**: estuvo expuesta.
+
 **Archivo**: `netlify/functions/transcribe.js`
 Cualquier persona que haga `GET /.netlify/functions/transcribe` recibe la key de
 OpenAI en texto plano. No hace falta estar logueado ni conocer el panel. Con esa key
@@ -136,7 +139,7 @@ extraer el JS a `app.js` (mejora además el cacheo del navegador) y separar por 
 | 4 | Configurar Supabase (SUPABASE_SETUP.md) y activar alertas | 15 min | ✅ hecho |
 | 5 | Supabase Auth: login real + validación de sesión en functions | 1 día | ⏸ pospuesto (equipo optó por contraseña compartida) |
 | 6 | Helper `esc()` para todo el HTML dinámico | 2-3 hs | ✅ hecho |
-| 7 | Fix transcribe.js (audio comprimido por proxy) | medio día | ⏸ pendiente (mitigado con límites de gasto + rotación de key) |
+| 7 | Fix transcribe.js (audio comprimido por proxy) | medio día | ✅ hecho 2026-11-24 (falta rotar la key) |
 | 8 | Extraer JS a app.js + sidebar por data-page | medio día | ⏸ pendiente |
 | 9 | Cache de meta-stats y RSS (10-15 min) para cuidar rate limits | 2 hs | ✅ hecho (cache 15 min en navegador) |
 | 10 | Migrar sugerencias de Blobs a Supabase (unificar almacenamiento) | 2 hs | ✅ hecho (requiere crear tabla `sugerencias`) |

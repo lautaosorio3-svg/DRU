@@ -549,13 +549,13 @@
             <!-- Paso 1 -->
             <div class="step">
               <div class="step-head"><span class="step-num step-num--peach">1</span><div class="step-title">Transcribir audio</div><div class="step-tag-row"><span class="tag tag--peach">Whisper IA</span></div></div>
-              <div class="step-help">Subí MP3, WAV, M4A, OGG o WebM. Máximo 15 MB.</div>
+              <div class="step-help">Subí MP3, WAV, M4A, OGG o WebM, o un video MP4/MOV de la entrevista. Hasta 1 GB o 3 horas: el audio se comprime en esta compu antes de enviarse.</div>
               <div class="dropzone" id="dsg-dropzone" onclick="document.getElementById('dsg-audio-input').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="event.preventDefault();this.classList.remove('drag');handleAudioDrop(event)">
                 <div class="dropzone-icon">↥</div>
                 <div class="dropzone-title">Arrastrá el audio acá o hacé clic</div>
-                <div class="dropzone-sub">MP3 · WAV · M4A · OGG · WebM — Máx 15 MB</div>
+                <div class="dropzone-sub">MP3 · WAV · M4A · OGG · WebM · MP4 · MOV — hasta 1 GB</div>
               </div>
-              <input type="file" id="dsg-audio-input" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.mp4,.mpeg,.mpga" onchange="handleAudioSelect(event)" style="display:none">
+              <input type="file" id="dsg-audio-input" accept="audio/*,video/mp4,video/quicktime,.mp3,.wav,.m4a,.ogg,.webm,.mp4,.mov,.mpeg,.mpga" onchange="handleAudioSelect(event)" style="display:none">
               <div class="file-chip" id="dsg-audio-info" style="display:none">
                 <span class="font-display" style="font-size:22px;color:var(--peach-deep)">♪</span>
                 <div style="flex:1;min-width:0">
@@ -1668,9 +1668,9 @@ function copySocial(){navigator.clipboard&&navigator.clipboard.writeText(documen
 
 // ══ WHISPER TRANSCRIPTION ══
 function handleAudioSelect(e){const f=e.target.files[0];if(f)setAudioFile(f);}
-function handleAudioDrop(e){const f=e.dataTransfer.files[0];if(f&&f.type.startsWith("audio/"))setAudioFile(f);else if(f)showToast("⚠ Solo archivos de audio");}
+function handleAudioDrop(e){const f=e.dataTransfer.files[0];if(f&&(f.type.startsWith("audio/")||f.type.startsWith("video/")))setAudioFile(f);else if(f)showToast("⚠ Solo archivos de audio o video");}
 function setAudioFile(file){
-  if(file.size>15*1024*1024){showToast("⚠ El archivo supera 15 MB");return;}
+  if(file.size>DesgrabarCore.LIMITE_BYTES){showToast("⚠ El archivo supera 1 GB");return;}
   dsgAudioFile=file;
   document.getElementById("dsg-audio-info").style.display="flex";
   document.getElementById("dsg-audio-name").textContent=file.name;
@@ -1683,17 +1683,15 @@ function clearAudioFile(){dsgAudioFile=null;document.getElementById("dsg-audio-i
 async function transcribeAudio(){
   if(!dsgAudioFile)return;
   const btn=document.getElementById("dsg-transcribe-btn");const progress=document.getElementById("dsg-transcribe-progress");const status=document.getElementById("dsg-transcribe-status");
-  btn.disabled=true;btn.textContent="Transcribiendo...";progress.style.display="block";status.textContent="Preparando envío...";
+  btn.disabled=true;btn.textContent="Transcribiendo...";progress.style.display="block";status.textContent="Analizando el audio...";
   try{
-    const keyRes=await fetch("/.netlify/functions/transcribe");const keyData=await keyRes.json();
-    if(keyData.error)throw new Error(keyData.error);
-    status.textContent=`Enviando ${(dsgAudioFile.size/1024/1024).toFixed(1)} MB a Whisper...`;
-    const formData=new FormData();formData.append("file",dsgAudioFile);formData.append("model","whisper-1");formData.append("language","es");formData.append("response_format","verbose_json");
-    const res=await fetch("https://api.openai.com/v1/audio/transcriptions",{method:"POST",headers:{"Authorization":`Bearer ${keyData.k}`},body:formData});
-    const data=await res.json();
-    if(data.error){progress.style.display="none";showToast("⚠ Error: "+(data.error.message||JSON.stringify(data.error)));btn.textContent="Transcribir audio →";btn.disabled=false;return;}
-    document.getElementById("dsg-text").value=data.text;
-    progress.style.display="none";showToast(`✓ Transcripción completa${data.duration?" ("+Math.round(data.duration/60)+" min)":""}`);
+    if(!window.Desgrabar)throw new Error("El módulo de audio todavía está cargando: probá de nuevo en un segundo.");
+    // Se comprime en el navegador y se transcribe en tramos de 3 minutos (la API key queda en el servidor).
+    const r=await Desgrabar.transcribirArchivo(dsgAudioFile,{alAvanzar:({hechos,total,etapa})=>{
+      status.textContent=total>1?`Tramo ${Math.min(hechos+1,total)} de ${total} · ${etapa}… (${hechos} listos)`:`${etapa[0].toUpperCase()+etapa.slice(1)}…`;
+    }});
+    document.getElementById("dsg-text").value=r.texto;
+    progress.style.display="none";showToast(`✓ Transcripción completa (${DesgrabarCore.formatoDuracion(r.duracion)}${r.tramos>1?" · "+r.tramos+" tramos":""})`);
   }catch(err){progress.style.display="none";showToast("⚠ Error: "+err.message);}
   btn.textContent="Transcribir audio →";btn.disabled=!dsgAudioFile;
 }
@@ -2809,6 +2807,8 @@ async function renderSugerencias(){
 <script src="carnaval-core.js"></script>
 <script src="carnaval-grafica.js"></script>
 <script src="carnaval-lut.js"></script>
+<script src="desgrabar-core.js"></script>
+<script type="module" src="desgrabar.js"></script>
 <script type="module" src="carnaval-video.js"></script>
 <script src="carnaval.js"></script>
 <script src="estetica-2027.js"></script>

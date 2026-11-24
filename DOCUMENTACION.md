@@ -21,7 +21,7 @@ análisis SEO, transcripción de audio, métricas de redes y monitoreo de agenda
 │  Netlify Functions (/.netlify/functions/*)     │
 │  · ai.js          → proxy Claude (Anthropic)   │
 │  · openai.js      → proxy GPT (OpenAI)         │
-│  · transcribe.js  → API key para Whisper       │
+│  · transcribir.js → proxy Whisper por tramos   │
 │  · meta-stats.js  → proxy Meta Graph API       │
 │  · sugerencias.js → Netlify Blobs + Resend     │
 │  · rss-trends.js  → lector de 9 feeds RSS      │
@@ -53,7 +53,7 @@ localStorage.
 | 03 | Agregar | Alta manual de efemérides (localStorage `dru_efem_custom`) | — |
 | 04 | SEO del día | Links a fuentes de tendencias + **tendencias regionales RSS** + búsqueda de ángulo entrerriano | Claude |
 | 05 | Análisis de notas | Chequeo SEO local (score /100) + análisis IA profundo + generación de copy para redes | Claude/GPT |
-| 06 | Desgrabador | Sube audio → Whisper transcribe → IA redacta nota + copy | Whisper + Claude/GPT |
+| 06 | Desgrabador | Sube audio o video (hasta 1 GB / 3 h) → se comprime en el navegador y se transcribe por tramos → IA redacta nota + copy | Whisper + Claude/GPT |
 | 07 | Enfoques | Reescribe una nota según los 8 enfoques del modelo Shishkin (News User Needs) | Claude/GPT |
 | 08 | Gacetilla a nota | Convierte comunicados de prensa en notas periodísticas (quita tono promocional, atribuye la fuente, respeta citas) con bloque SEO | Claude/GPT |
 | 09 | Estadísticas | Dashboard Meta (IG+FB) con pestañas General/Instagram/Facebook, período 7/28/90 días, gráficos diarios, vista previa de posts y análisis IA | Claude/GPT |
@@ -97,7 +97,7 @@ APF Digital, R2820, Máxima Online, El Entre Ríos, Página Política, Tal Cual 
 | Variable | Para qué | Función que la usa |
 |---|---|---|
 | `ANTHROPIC_API_KEY_drudigital` (o `ANTHROPIC_API_KEY`) | Claude | ai.js |
-| `OPENAI_API_KEY` | GPT + Whisper | openai.js, transcribe.js |
+| `OPENAI_API_KEY` | GPT + Whisper | openai.js, transcribir.js |
 | `META_ACCESS_TOKEN` | Page Access Token permanente de Meta | meta-stats.js |
 | `META_FB_PAGE_ID` | ID de la página FB (509443015830351) | meta-stats.js |
 | `META_IG_USER_ID` | ID de la cuenta IG (17841402060436487) | meta-stats.js |
@@ -137,8 +137,9 @@ no se migró para no romper nada.
 - **Claude**: `claude-haiku-4-5-20251001` (default, rápido y barato).
 - **GPT**: `gpt-4o-mini` vía openai.js, que **normaliza la respuesta al formato de
   Anthropic** (`{content:[{type:"text",text}]}`) — el frontend parsea igual para ambos.
-- Whisper: `whisper-1`, el navegador llama directo a OpenAI (límite 6MB de body en
-  functions), con la key que le da transcribe.js.
+- Whisper: `whisper-1` vía `transcribir.js` (la key queda en el servidor). El navegador
+  (`desgrabar.js`, Mediabunny) comprime el audio a mono Opus 32 kbps y lo manda en tramos
+  de 3 minutos (< 1 MB c/u, entran en el límite de 6 MB de Netlify), de a tres en paralelo.
 
 ## 7. Convenciones del código
 
