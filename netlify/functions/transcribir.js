@@ -1,5 +1,5 @@
 // Transcribe un tramo de audio con Whisper. La API key de OpenAI queda en el servidor:
-// el navegador comprime el audio y lo manda en tramos de ~3 minutos (< 1 MB cada uno),
+// el navegador comprime el audio y lo manda en tramos de ~2 minutos (< 1 MB cada uno),
 // así entra en el límite de 6 MB de Netlify y en su tiempo máximo.
 const CORS_ORIGIN = process.env.URL || "https://dru-plataforma.netlify.app";
 const HEADERS = {

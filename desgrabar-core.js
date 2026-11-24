@@ -1,7 +1,7 @@
 // Lógica pura del Desgrabador: división del audio en tramos y unión de las transcripciones.
-// Whisper acepta hasta 25 MB por archivo; comprimido y en tramos de 3 minutos no hay tope práctico.
+// Whisper acepta hasta 25 MB por archivo; comprimido y en tramos de 2 minutos no hay tope práctico.
 (function (root) {
-  const LARGO_TRAMO = 180;            // s: ~720 KB en Opus 32 kbps, se transcribe en pocos segundos
+  const LARGO_TRAMO = 120;            // s: ~470 KB en Opus 32 kbps; Whisper tarda ~10 s (Netlify corta a ~26 s)
   const RESTO_MINIMO = 30;            // s: un resto más corto se suma al tramo anterior
   const LIMITE_BYTES = 1024 ** 3;     // 1 GB
   const LIMITE_SEGUNDOS = 3 * 3600;   // 3 horas

@@ -1686,7 +1686,7 @@ async function transcribeAudio(){
   btn.disabled=true;btn.textContent="Transcribiendo...";progress.style.display="block";status.textContent="Analizando el audio...";
   try{
     if(!window.Desgrabar)throw new Error("El módulo de audio todavía está cargando: probá de nuevo en un segundo.");
-    // Se comprime en el navegador y se transcribe en tramos de 3 minutos (la API key queda en el servidor).
+    // Se comprime en el navegador y se transcribe en tramos de 2 minutos (la API key queda en el servidor).
     const r=await Desgrabar.transcribirArchivo(dsgAudioFile,{alAvanzar:({hechos,total,etapa})=>{
       status.textContent=total>1?`Tramo ${Math.min(hechos+1,total)} de ${total} · ${etapa}… (${hechos} listos)`:`${etapa[0].toUpperCase()+etapa.slice(1)}…`;
     }});

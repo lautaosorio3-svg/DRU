@@ -139,7 +139,7 @@ no se migró para no romper nada.
   Anthropic** (`{content:[{type:"text",text}]}`) — el frontend parsea igual para ambos.
 - Whisper: `whisper-1` vía `transcribir.js` (la key queda en el servidor). El navegador
   (`desgrabar.js`, Mediabunny) comprime el audio a mono Opus 32 kbps y lo manda en tramos
-  de 3 minutos (< 1 MB c/u, entran en el límite de 6 MB de Netlify), de a tres en paralelo.
+  de 2 minutos (< 1 MB c/u, entran en el límite de 6 MB de Netlify), de a tres en paralelo.
 
 ## 7. Convenciones del código
 

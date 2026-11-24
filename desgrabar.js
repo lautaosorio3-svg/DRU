@@ -1,6 +1,6 @@
 // Desgrabador: comprime el audio (o el audio de un video) en el navegador a mono Opus 32 kbps
 // —Whisper trabaja internamente en mono 16 kHz, así que no pierde nada para transcribir—,
-// lo corta en tramos de 3 minutos y los transcribe de a tres en paralelo vía
+// lo corta en tramos de 2 minutos y los transcribe de a tres en paralelo vía
 // /.netlify/functions/transcribir (la API key queda en el servidor).
 import * as MB from "./vendor/mediabunny-1.65.1.min.mjs";
 
