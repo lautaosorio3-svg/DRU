@@ -104,6 +104,8 @@ APF Digital, R2820, Máxima Online, El Entre Ríos, Página Política, Tal Cual 
 | `RESEND_API_KEY` | Emails de sugerencias y avisos de Agenda ahora | sugerencias.js, agenda-run.js |
 | `AVISOS_EMAIL` | Destinatarios del aviso de temas calientes sin cubrir (separados por coma). Sin esta variable no se manda ni se marca ningún aviso | agenda-run.js |
 | `AVISOS_FROM` | Remitente del aviso (opcional; por defecto `onboarding@resend.dev`, que solo entrega al dueño de la cuenta de Resend) | agenda-run.js |
+| `VAPID_PUBLIC_KEY` | Clave pública de las notificaciones en el teléfono. Se genera con `npx web-push generate-vapid-keys` | push-suscripcion.js, lib/push.js |
+| `VAPID_PRIVATE_KEY` | Clave privada de esas notificaciones (la misma generación; no compartir) | lib/push.js |
 | `SUPABASE_URL` | URL del proyecto Supabase | db.js, rss-trends.js, rss-alertas.js |
 | `SUPABASE_SERVICE_KEY` | Llave service_role (secreta) | db.js, rss-trends.js, rss-alertas.js |
 | `SITE_ID` / `NETLIFY_PAT` | Netlify Blobs (opcional) | sugerencias.js |
@@ -176,3 +178,11 @@ no se migró para no romper nada.
 
 Definidos en `USERS` dentro de index.html (login client-side — ver debilidad en
 ANALISIS.md): more, mati, laura, horacio, mateo, lautaro.
+
+## Notificaciones en el teléfono
+
+Las alertas nuevas (rss-trends / rss-alertas) y los temas calientes de Agenda ahora se mandan como notificación a los teléfonos que las activaron, además del mail.
+
+1. Crear la tabla `push_suscripciones` en Supabase con `docs/sql/push_suscripciones.sql`.
+2. Generar las claves con `npx web-push generate-vapid-keys` y cargar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en Netlify.
+3. Cada persona entra al panel desde su teléfono, va a **Alertas** y toca **Activar avisos en este teléfono**. En iPhone primero hay que agregar la app a inicio desde Safari (Compartir → Agregar a inicio) y abrirla desde ese ícono.

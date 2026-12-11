@@ -9,6 +9,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icono/dru-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icono/dru-180.png">
 <meta name="theme-color" content="#F7941D">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DRU">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700;800;900&display=swap" rel="stylesheet">
@@ -898,6 +901,12 @@
               <button class="btn btn--peach" id="alertas-check-btn" onclick="checkAlertasNow()" style="width:100%;margin-top:10px">Revisar medios ahora <span class="font-mono" style="font-size:11px">→</span></button>
               <div class="font-mono" id="alertas-check-status" style="font-size:11px;color:var(--ink-4);margin-top:8px"></div>
             </div>
+            <div class="step">
+              <div class="step-head"><span class="step-num step-num--peach">3</span><div class="step-title">Avisos en el teléfono</div></div>
+              <div class="step-help">Cada persona lo activa en su propio teléfono. Llegan las alertas nuevas y los temas calientes de Agenda ahora.</div>
+              <button class="btn btn--primary" id="push-btn" onclick="togglePush()" style="width:100%;margin-top:10px">Activar avisos en este teléfono</button>
+              <div class="font-mono" id="push-status" style="font-size:11px;color:var(--ink-4);margin-top:8px"></div>
+            </div>
           </div>
           <div class="wcol">
             <div class="step" style="background:transparent;border:0;padding:0">
@@ -1163,6 +1172,7 @@
 <!-- ═══ TOAST ═══ -->
 
 <script src="ia-continuar.js"></script>
+<script src="push-cliente.js"></script>
 <script>
 // ══ THEME ══
 function toggleTheme(){
@@ -1761,7 +1771,7 @@ function showPage(id,navEl){
   document.getElementById("pt").innerHTML=`Panel <span style="margin:0 8px;color:var(--ink-4)">/</span> <b>${PAGE_TITLE[id]||""}</b>`;
   if(id==="seo"){const now=new Date();document.getElementById("seo-date-label").textContent=now.getDate()+" de "+MESF[now.getMonth()+1]+" de "+now.getFullYear();}
   if(id==="metastats")loadMetaStats();
-  if(id==="alertas")renderAlertas();
+  if(id==="alertas"){renderAlertas();if(window.refrescarPush)refrescarPush();}
   if(id==="agenda")renderAgenda();
   if(id==="grafica")Grafica.abrir();
   if(id==="carnaval")Carnaval.abrir();
