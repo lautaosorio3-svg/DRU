@@ -21,6 +21,8 @@ const SITEMAPS = [
   { source: "Máxima Online", city: "Entre Ríos", url: "https://www.maximaonline.com.ar/sitemap-news.xml" },
   { source: "El Entre Ríos", city: "Entre Ríos", url: "https://www.elentrerios.com/sitemap-news.xml" }
 ];
+// Cuentas de Instagram de otros medios. AGENDA_IG_CUENTAS en Netlify, si está cargada, reemplaza esta lista.
+const IG_CUENTAS_FIJAS = "eloncecom:El Once:Paraná; unoentrerios:UNO Entre Ríos:Paraná; concordia24noticias:Concordia 24 Noticias:Concordia; despertarentrerriano:Despertar Entrerriano:Concordia";
 const DRU = { source: "DRU", city: "Concordia", url: "https://www.diarioriouruguay.com/sitemap-news.xml" };
 
 const enc = encodeURIComponent;
@@ -39,6 +41,24 @@ async function fetchSource(meta, parser) {
   }
 }
 
+// Instagram de otros medios (Business Discovery con el token de Meta que ya usa meta-stats.js).
+async function fetchIG(cuenta) {
+  const token = process.env.META_ACCESS_TOKEN, igId = process.env.META_IG_USER_ID;
+  const fuente = cuenta.source + " (IG)";
+  try {
+    const qs = new URLSearchParams({
+      fields: `business_discovery.username(${cuenta.usuario}){media.limit(15){caption,permalink,timestamp}}`,
+      access_token: token
+    });
+    const r = await fetch(`https://graph.facebook.com/v21.0/${igId}?${qs}`);
+    const data = await r.json();
+    if (!r.ok || data.error) throw new Error((data.error && data.error.message) || "HTTP " + r.status);
+    return { ok: true, source: fuente, items: core.parseIGMedia(data, cuenta) };
+  } catch (e) {
+    return { ok: false, source: fuente, error: e.message, items: [] };
+  }
+}
+
 async function fetchAll() {
   const jobs = [
     ...FEEDS.map(m => [m, parseFeed]),
@@ -46,9 +66,10 @@ async function fetchAll() {
     ...SITEMAPS.map(m => [m, core.parseSitemapNews]),
     [DRU, core.parseSitemapNews]
   ];
-  const res = await Promise.all(jobs.map(([m, p]) => fetchSource(m, p)));
+  const cuentasIG = process.env.META_ACCESS_TOKEN && process.env.META_IG_USER_ID ? core.parseIGCuentas(process.env.AGENDA_IG_CUENTAS || IG_CUENTAS_FIJAS) : [];
+  const res = await Promise.all([...jobs.map(([m, p]) => fetchSource(m, p)), ...cuentasIG.map(fetchIG)]);
   return {
-    fuentes: jobs.length,
+    fuentes: jobs.length + cuentasIG.length,
     fallidas: res.filter(r => !r.ok).map(r => `${r.source} (${r.error})`),
     items: res.flatMap(r => r.items.map(i => ({ ...i, es_dru: i.source === DRU.source })))
   };
@@ -216,4 +237,4 @@ async function obtenerAgenda(horas) {
   return { configured: true, temas: await leerAgenda(req, Date.now(), horas) };
 }
 
-module.exports = { runRecolector, obtenerAgenda };
+module.exports = { IG_CUENTAS_FIJAS, runRecolector, obtenerAgenda };

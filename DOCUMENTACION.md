@@ -106,6 +106,7 @@ APF Digital, R2820, Máxima Online, El Entre Ríos, Página Política, Tal Cual 
 | `RESEND_API_KEY` | Emails de sugerencias y avisos de Agenda ahora | sugerencias.js, agenda-run.js |
 | `AVISOS_EMAIL` | Destinatarios del aviso de temas calientes sin cubrir (separados por coma). Sin esta variable no se manda ni se marca ningún aviso | agenda-run.js |
 | `AVISOS_FROM` | Remitente del aviso (opcional; por defecto `onboarding@resend.dev`, que solo entrega al dueño de la cuenta de Resend) | agenda-run.js |
+| `AGENDA_IG_CUENTAS` | Cuentas de Instagram de otros medios que suma Agenda ahora, con el formato `usuario:Fuente:Ciudad; usuario2:Fuente2:Ciudad2`. Usar el mismo nombre de fuente que el medio tiene en la web para no contarlo dos veces. Opcional: si no está cargada se usan las 4 cuentas fijas en el código (El Once, UNO Entre Ríos, Concordia 24 Noticias, Despertar Entrerriano). Usa `META_ACCESS_TOKEN` y `META_IG_USER_ID` | agenda-run.js |
 | `SUPABASE_URL` | URL del proyecto Supabase | db.js, rss-trends.js, rss-alertas.js |
 | `SUPABASE_SERVICE_KEY` | Llave service_role (secreta) | db.js, rss-trends.js, rss-alertas.js |
 | `SITE_ID` / `NETLIFY_PAT` | Netlify Blobs (opcional) | sugerencias.js |

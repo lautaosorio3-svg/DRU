@@ -58,3 +58,17 @@ test("si Resend falla no marca el tema, para reintentar", async (t) => {
   assert.match(r.errorAviso, /Resend 403/);
   assert.equal(marcadas(ll).length, 0);
 });
+
+test("suma posts de Instagram de las cuentas configuradas", async (t) => {
+  process.env.META_ACCESS_TOKEN = "tok";
+  process.env.META_IG_USER_ID = "123";
+  process.env.AGENDA_IG_CUENTAS = "elonce:El Once:Paraná";
+  t.after(() => { delete process.env.META_ACCESS_TOKEN; delete process.env.META_IG_USER_ID; delete process.env.AGENDA_IG_CUENTAS; });
+  const ll = simular(t);
+  const ig = { business_discovery: { media: { data: [{ caption: "Corte de la ruta 14 en Concordia por una protesta", permalink: "https://www.instagram.com/p/xyz/", timestamp: new Date(NOW - 5 * 60e3).toISOString() }] } } };
+  const orig = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (url, opts) => url.startsWith("https://graph.facebook.com") ? new Response(JSON.stringify(ig)) : orig(url, opts));
+  const r = await runRecolector(NOW);
+  assert.equal(r.nuevos, 1);
+  assert.match(ll.find(l => l.metodo === "POST" && l.url.includes("/agenda_titulares")).body, /instagram\.com\/p\/xyz.*"fuente":"El Once"/);
+});
