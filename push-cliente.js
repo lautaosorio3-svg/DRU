@@ -93,4 +93,30 @@
   window.refrescarPush = function () { refrescar().catch(() => {}); };
 
   if (soportado()) registro().catch(() => {});
+
+  // Al tocar un aviso: abre la sección y la alerta que lo disparó (?pagina=alertas&alerta=12,13).
+  // Si todavía no hay sesión, espera al login (initApp llama a abrirDestinoAviso).
+  let destino = null;
+  function leerDestino(url) {
+    const p = new URL(url, location.href).searchParams;
+    const pagina = p.get("pagina");
+    if (!pagina || !document.getElementById("page-" + pagina)) return null;
+    const alertas = (p.get("alerta") || "").split(",").map(Number).filter(n => n > 0);
+    return { pagina, alertas };
+  }
+  window.abrirDestinoAviso = function () {
+    if (!destino || typeof currentUser === "undefined" || !currentUser || typeof showPage !== "function") return;
+    const d = destino;
+    destino = null;
+    if (d.alertas.length) window.alertasFoco = d.alertas;
+    const nav = Array.from(document.querySelectorAll(".sb-item")).find(n => (n.getAttribute("onclick") || "").includes("'" + d.pagina + "'"));
+    showPage(d.pagina, nav);
+  };
+  destino = leerDestino(location.href);
+  if (destino) history.replaceState(null, "", location.pathname);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
+    if (!e.data || e.data.tipo !== "dru-abrir") return;
+    destino = leerDestino(e.data.url);
+    window.abrirDestinoAviso();
+  });
 })();

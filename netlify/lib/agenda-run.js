@@ -212,6 +212,7 @@ async function runRecolector(now = Date.now()) {
       enviarPush({
         titulo: temasAviso.length === 1 ? "Tema caliente sin cubrir" : `${temasAviso.length} temas calientes sin cubrir`,
         texto: temasAviso.map(t => t.titulo).join(" · "),
+        url: "/?pagina=agenda",
         tag: "dru-agenda"
       })
     ]);
