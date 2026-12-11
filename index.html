@@ -887,7 +887,7 @@
               <div class="step-head"><span class="step-num step-num--peach">1</span><div class="step-title">Keywords vigiladas</div><div class="step-tag-row"><span class="tag tag--ghost">Compartidas con el equipo</span></div></div>
               <div class="step-help">Temas, personalidades o lugares. Si un titular de la región los menciona, se genera una alerta para todos.</div>
               <div style="display:flex;gap:6px;margin:12px 0">
-                <input class="fi" id="kw-input" placeholder="Ej: Salto Grande, intendente, tarifas…" style="flex:1;font-size:13px" onkeydown="if(event.key==='Enter')addKeyword()">
+                <input class="fi" id="kw-input" placeholder="Ej: Salto Grande · con coma busca todo junto: Concordia, Entre Ríos" style="flex:1;font-size:13px" onkeydown="if(event.key==='Enter')addKeyword()">
                 <button class="btn btn--primary btn--sm" onclick="addKeyword()">Agregar</button>
               </div>
               <div class="chips" id="kw-list" style="margin-bottom:0"></div>
@@ -1162,6 +1162,7 @@
 
 <!-- ═══ TOAST ═══ -->
 
+<script src="ia-continuar.js"></script>
 <script>
 // ══ THEME ══
 function toggleTheme(){
@@ -2542,7 +2543,8 @@ async function renderKeywords(){
 }
 async function addKeyword(){
   const input=document.getElementById("kw-input");
-  const palabra=input.value.trim();
+  // Con coma ("Concordia, Entre Ríos") es una sola keyword: el titular tiene que tener todas las partes
+  const palabra=input.value.split(",").map(p=>p.trim()).filter(Boolean).join(", ");
   if(!palabra)return;
   if(palabra.length<3){showToast("⚠ Mínimo 3 caracteres");return;}
   const r=await dbPost("insert","keywords",{row:{palabra,autor:currentUser?.name||""}});

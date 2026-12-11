@@ -101,7 +101,9 @@ APF Digital, R2820, Máxima Online, El Entre Ríos, Página Política, Tal Cual 
 | `META_ACCESS_TOKEN` | Page Access Token permanente de Meta | meta-stats.js |
 | `META_FB_PAGE_ID` | ID de la página FB (509443015830351) | meta-stats.js |
 | `META_IG_USER_ID` | ID de la cuenta IG (17841402060436487) | meta-stats.js |
-| `RESEND_API_KEY` | Emails de sugerencias | sugerencias.js |
+| `RESEND_API_KEY` | Emails de sugerencias y avisos de Agenda ahora | sugerencias.js, agenda-run.js |
+| `AVISOS_EMAIL` | Destinatarios del aviso de temas calientes sin cubrir (separados por coma). Sin esta variable no se manda ni se marca ningún aviso | agenda-run.js |
+| `AVISOS_FROM` | Remitente del aviso (opcional; por defecto `onboarding@resend.dev`, que solo entrega al dueño de la cuenta de Resend) | agenda-run.js |
 | `SUPABASE_URL` | URL del proyecto Supabase | db.js, rss-trends.js, rss-alertas.js |
 | `SUPABASE_SERVICE_KEY` | Llave service_role (secreta) | db.js, rss-trends.js, rss-alertas.js |
 | `SITE_ID` / `NETLIFY_PAT` | Netlify Blobs (opcional) | sugerencias.js |

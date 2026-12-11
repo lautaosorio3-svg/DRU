@@ -93,15 +93,19 @@ async function checkAlertas(hours = 24) {
   const base = process.env.SUPABASE_URL.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "") + "/rest/v1";
 
   const kwRes = await fetch(`${base}/keywords?select=palabra`, { headers: supaHeaders() });
-  const keywords = (await kwRes.json() || []).map(k => k.palabra).filter(Boolean);
+  // Una keyword con coma ("Concordia, Entre Ríos") coincide solo si el titular tiene todas sus partes.
+  const keywords = (await kwRes.json() || []).map(k => {
+    const partes = String(k.palabra || "").split(",").map(p => p.trim()).filter(Boolean);
+    return { palabra: partes.join(", "), partes: partes.map(normalize) };
+  }).filter(k => k.partes.length);
   if (!keywords.length) return { configured: true, alertas: [], keywords: 0 };
 
   const items = await fetchAllFeeds(hours);
   const matches = [];
   for (const it of items) {
     const t = normalize(it.title);
-    const kw = keywords.find(k => t.includes(normalize(k)));
-    if (kw) matches.push({ titulo: it.title.substring(0, 300), link: it.link, fuente: it.source, ciudad: it.city, keyword: kw, publicado: it.date });
+    const kw = keywords.find(k => k.partes.every(p => t.includes(p)));
+    if (kw) matches.push({ titulo: it.title.substring(0, 300), link: it.link, fuente: it.source, ciudad: it.city, keyword: kw.palabra, publicado: it.date });
   }
   if (!matches.length) return { configured: true, alertas: [], keywords: keywords.length };
 
