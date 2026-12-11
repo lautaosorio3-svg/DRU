@@ -180,4 +180,26 @@ function temasParaAviso(agenda) {
   return agenda.filter(t => t.caliente && !t.cubierto_dru && !t.aviso_enviado).map(t => t.id);
 }
 
-module.exports = { CATEGORIAS, UMBRAL_MEDIOS, VENTANA_CALIENTE_H, CLASSIFY_TOOL, parseSitemapNews, selectNew, buildClassifyPrompt, parseClassification, computeAgenda, temasParaAviso };
+const escHtml = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// Mail de aviso: temas calientes que DRU todavía no cubrió.
+function armarAvisoEmail(temas) {
+  const n = temas.length;
+  const subject = n === 1
+    ? `[DRU Agenda] Tema sin cubrir: ${temas[0].titulo}`
+    : `[DRU Agenda] ${n} temas calientes sin cubrir`;
+  const bloques = temas.map(t => {
+    const fuentes = [...new Set((t.titulares || []).map(x => x.fuente))].join(", ");
+    const links = (t.titulares || []).filter(x => /^https?:\/\//.test(x.link || "")).slice(0, 3)
+      .map(x => `<li><a href="${escHtml(x.link)}">${escHtml(x.titulo)}</a> (${escHtml(x.fuente)})</li>`).join("");
+    return `<h3 style="margin:16px 0 4px">${escHtml(t.titulo)}</h3>
+      <p style="margin:0;color:#555">${escHtml(t.categoria)} · ${t.medios_ventana} medios en las últimas ${VENTANA_CALIENTE_H} h: ${escHtml(fuentes)}</p>
+      <ul style="margin:6px 0">${links}</ul>`;
+  }).join("");
+  const html = `<div style="font-family:-apple-system,sans-serif;max-width:600px">
+    <p>Estos temas ya los publicaron ${UMBRAL_MEDIOS} medios o más y DRU todavía no:</p>${bloques}
+    <p style="color:#888;font-size:12px">Aviso automático de Agenda ahora — DRU Editorial</p></div>`;
+  return { subject, html };
+}
+
+module.exports = { CATEGORIAS, UMBRAL_MEDIOS, VENTANA_CALIENTE_H, CLASSIFY_TOOL, parseSitemapNews, selectNew, buildClassifyPrompt, parseClassification, computeAgenda, temasParaAviso, armarAvisoEmail };

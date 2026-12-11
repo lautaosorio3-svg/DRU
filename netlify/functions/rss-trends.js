@@ -93,7 +93,8 @@ async function checkAlertas(hours = 24) {
   const base = process.env.SUPABASE_URL.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "") + "/rest/v1";
 
   const kwRes = await fetch(`${base}/keywords?select=palabra`, { headers: supaHeaders() });
-  const keywords = (await kwRes.json() || []).map(k => k.palabra).filter(Boolean);
+  // Una keyword guardada como "Concordia, Entre Ríos" se busca como dos términos sueltos.
+  const keywords = [...new Set((await kwRes.json() || []).flatMap(k => String(k.palabra || "").split(",")).map(k => k.trim()).filter(k => k.length >= 3))];
   if (!keywords.length) return { configured: true, alertas: [], keywords: 0 };
 
   const items = await fetchAllFeeds(hours);

@@ -129,6 +129,28 @@ async function leerAgenda(req, now, horas) {
   return core.computeAgenda(titulares, temas, now, horas);
 }
 
+// Manda el aviso por mail (Resend). Sin RESEND_API_KEY o AVISOS_EMAIL no se envía ni se marca nada.
+async function enviarAviso(temas) {
+  const key = process.env.RESEND_API_KEY, to = process.env.AVISOS_EMAIL;
+  if (!key || !to) return { sent: false, reason: "Falta RESEND_API_KEY o AVISOS_EMAIL" };
+  const { subject, html } = core.armarAvisoEmail(temas);
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        from: process.env.AVISOS_FROM || "DRU Editorial <onboarding@resend.dev>",
+        to: to.split(",").map(s => s.trim()).filter(Boolean),
+        subject, html
+      })
+    });
+    if (!r.ok) return { sent: false, reason: `Resend ${r.status}: ${(await r.text()).slice(0, 200)}` };
+    return { sent: true };
+  } catch (e) {
+    return { sent: false, reason: e.message };
+  }
+}
+
 async function runRecolector(now = Date.now()) {
   const req = supa();
   if (!req) return { configured: false };
@@ -157,14 +179,25 @@ async function runRecolector(now = Date.now()) {
     }
   }
 
-  const avisoIds = core.temasParaAviso(await leerAgenda(req, now, core.VENTANA_CALIENTE_H));
-  if (avisoIds.length) await req(`/agenda_temas?id=in.(${avisoIds.join(",")})`, { method: "PATCH", body: JSON.stringify({ aviso_enviado: true }) });
+  const agenda = await leerAgenda(req, now, core.VENTANA_CALIENTE_H);
+  const avisoIds = core.temasParaAviso(agenda);
+  let avisos = 0, errorAviso = null;
+  if (avisoIds.length) {
+    const r = await enviarAviso(agenda.filter(t => avisoIds.includes(t.id)));
+    if (r.sent) {
+      // Solo se marca lo que realmente se avisó; si no se envió, se reintenta en la próxima corrida.
+      await req(`/agenda_temas?id=in.(${avisoIds.join(",")})`, { method: "PATCH", body: JSON.stringify({ aviso_enviado: true }) });
+      avisos = avisoIds.length;
+    } else {
+      errorAviso = r.reason;
+    }
+  }
 
   const d7 = enc(isoAgo(now, 24 * 7));
   await req(`/agenda_titulares?publicado=lt.${d7}`, { method: "DELETE" });
   await req(`/agenda_temas?ultimo_visto=lt.${d7}`, { method: "DELETE" });
 
-  return { configured: true, fuentes, fallidas, nuevos: nuevos.length, pendientes: pendientes.length, clasificados, avisos: avisoIds.length, errorIA, ms: Date.now() - t0 };
+  return { configured: true, fuentes, fallidas, nuevos: nuevos.length, pendientes: pendientes.length, clasificados, avisos, errorAviso, errorIA, ms: Date.now() - t0 };
 }
 
 async function obtenerAgenda(horas) {

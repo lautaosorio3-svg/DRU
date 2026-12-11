@@ -26,7 +26,8 @@ exports.handler = async (event) => {
 
     // Normalizar respuesta al formato de Anthropic para que el frontend no cambie
     const text = data.choices?.[0]?.message?.content || "";
-    return { statusCode: 200, headers: HEADERS, body: JSON.stringify({ content: [{ type: "text", text }] }) };
+    const stop_reason = data.choices?.[0]?.finish_reason === "length" ? "max_tokens" : "end_turn";
+    return { statusCode: 200, headers: HEADERS, body: JSON.stringify({ content: [{ type: "text", text }], stop_reason }) };
   } catch (err) {
     return { statusCode: 500, headers: HEADERS, body: JSON.stringify({ error: err.message }) };
   }
