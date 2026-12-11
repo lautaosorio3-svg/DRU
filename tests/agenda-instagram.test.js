@@ -23,3 +23,13 @@ test("parseIGMedia usa la primera línea con texto como título", () => {
   ]);
   assert.deepEqual(core.parseIGMedia({ error: { message: "x" } }, {}), []);
 });
+
+test("la lista fija de cuentas trae los 4 medios", () => {
+  const { IG_CUENTAS_FIJAS } = require("../netlify/lib/agenda-run");
+  const core = require("../netlify/lib/agenda-core");
+  const c = core.parseIGCuentas(IG_CUENTAS_FIJAS);
+  assert.deepEqual(c.map(x => x.usuario), ["eloncecom", "unoentrerios", "concordia24noticias", "despertarentrerriano"]);
+  assert.equal(c[0].source, "El Once");
+  assert.equal(c[1].source, "UNO Entre Ríos");
+  assert.equal(c[2].city, "Concordia");
+});

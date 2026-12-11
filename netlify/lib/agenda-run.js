@@ -20,6 +20,8 @@ const SITEMAPS = [
   { source: "Máxima Online", city: "Entre Ríos", url: "https://www.maximaonline.com.ar/sitemap-news.xml" },
   { source: "El Entre Ríos", city: "Entre Ríos", url: "https://www.elentrerios.com/sitemap-news.xml" }
 ];
+// Cuentas de Instagram de otros medios. AGENDA_IG_CUENTAS en Netlify, si está cargada, reemplaza esta lista.
+const IG_CUENTAS_FIJAS = "eloncecom:El Once:Paraná; unoentrerios:UNO Entre Ríos:Paraná; concordia24noticias:Concordia 24 Noticias:Concordia; despertarentrerriano:Despertar Entrerriano:Entre Ríos";
 const DRU = { source: "DRU", city: "Concordia", url: "https://www.diarioriouruguay.com/sitemap-news.xml" };
 
 const enc = encodeURIComponent;
@@ -63,7 +65,7 @@ async function fetchAll() {
     ...SITEMAPS.map(m => [m, core.parseSitemapNews]),
     [DRU, core.parseSitemapNews]
   ];
-  const cuentasIG = process.env.META_ACCESS_TOKEN && process.env.META_IG_USER_ID ? core.parseIGCuentas(process.env.AGENDA_IG_CUENTAS) : [];
+  const cuentasIG = process.env.META_ACCESS_TOKEN && process.env.META_IG_USER_ID ? core.parseIGCuentas(process.env.AGENDA_IG_CUENTAS || IG_CUENTAS_FIJAS) : [];
   const res = await Promise.all([...jobs.map(([m, p]) => fetchSource(m, p)), ...cuentasIG.map(fetchIG)]);
   return {
     fuentes: jobs.length + cuentasIG.length,
@@ -225,4 +227,4 @@ async function obtenerAgenda(horas) {
   return { configured: true, temas: await leerAgenda(req, Date.now(), horas) };
 }
 
-module.exports = { runRecolector, obtenerAgenda };
+module.exports = { IG_CUENTAS_FIJAS, runRecolector, obtenerAgenda };
