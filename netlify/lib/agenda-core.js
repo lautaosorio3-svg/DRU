@@ -24,6 +24,27 @@ function parseSitemapNews(xml, meta) {
   return out;
 }
 
+// Cuentas de Instagram de otros medios: "usuario:Fuente:Ciudad; usuario2:Fuente2".
+// Usar el mismo nombre de fuente que el medio tiene en la web, así no cuenta doble.
+function parseIGCuentas(str) {
+  return String(str || "").split(";").map(x => x.split(":").map(p => p.trim())).filter(([u]) => u)
+    .map(([usuario, source, city]) => ({ usuario: usuario.replace(/^@/, ""), source: source || "@" + usuario.replace(/^@/, ""), city: city || "Entre Ríos" }));
+}
+
+// Posts de Business Discovery → mismo formato que un titular de RSS (título = primera línea del texto).
+function parseIGMedia(json, meta) {
+  const media = (json && json.business_discovery && json.business_discovery.media && json.business_discovery.media.data) || [];
+  const out = [];
+  for (const m of media) {
+    const linea = String(m.caption || "").split("\n").map(l => l.trim()).find(l => l.length >= 15);
+    if (!linea || !/^https:\/\/(www\.)?instagram\.com\//.test(m.permalink || "") || !m.timestamp) continue;
+    const d = new Date(m.timestamp);
+    if (isNaN(d)) continue;
+    out.push({ source: meta.source, city: meta.city, title: linea.slice(0, 300), link: m.permalink, date: d.toISOString() });
+  }
+  return out;
+}
+
 function selectNew(items, existingLinks, now, horas) {
   const desde = now - horas * 3600e3;
   const vistos = new Set(existingLinks);
@@ -202,4 +223,4 @@ function armarAvisoEmail(temas) {
   return { subject, html };
 }
 
-module.exports = { CATEGORIAS, UMBRAL_MEDIOS, VENTANA_CALIENTE_H, CLASSIFY_TOOL, parseSitemapNews, selectNew, buildClassifyPrompt, parseClassification, computeAgenda, temasParaAviso, armarAvisoEmail };
+module.exports = { CATEGORIAS, UMBRAL_MEDIOS, VENTANA_CALIENTE_H, CLASSIFY_TOOL, parseSitemapNews, selectNew, buildClassifyPrompt, parseClassification, computeAgenda, temasParaAviso, armarAvisoEmail, parseIGCuentas, parseIGMedia };
