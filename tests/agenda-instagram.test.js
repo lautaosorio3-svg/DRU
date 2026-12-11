@@ -32,4 +32,5 @@ test("la lista fija de cuentas trae los 4 medios", () => {
   assert.equal(c[0].source, "El Once");
   assert.equal(c[1].source, "UNO Entre Ríos");
   assert.equal(c[2].city, "Concordia");
+  assert.equal(c[3].city, "Concordia");
 });

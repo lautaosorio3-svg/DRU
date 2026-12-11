@@ -21,7 +21,7 @@ const SITEMAPS = [
   { source: "El Entre Ríos", city: "Entre Ríos", url: "https://www.elentrerios.com/sitemap-news.xml" }
 ];
 // Cuentas de Instagram de otros medios. AGENDA_IG_CUENTAS en Netlify, si está cargada, reemplaza esta lista.
-const IG_CUENTAS_FIJAS = "eloncecom:El Once:Paraná; unoentrerios:UNO Entre Ríos:Paraná; concordia24noticias:Concordia 24 Noticias:Concordia; despertarentrerriano:Despertar Entrerriano:Entre Ríos";
+const IG_CUENTAS_FIJAS = "eloncecom:El Once:Paraná; unoentrerios:UNO Entre Ríos:Paraná; concordia24noticias:Concordia 24 Noticias:Concordia; despertarentrerriano:Despertar Entrerriano:Concordia";
 const DRU = { source: "DRU", city: "Concordia", url: "https://www.diarioriouruguay.com/sitemap-news.xml" };
 
 const enc = encodeURIComponent;
