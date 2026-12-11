@@ -16,9 +16,13 @@ self.addEventListener("push", e => {
 
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  const destino = (e.notification.data && e.notification.data.url) || "/";
+  const destino = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  // App abierta (o recién lanzada por el aviso): se le dice adónde ir y se trae al frente.
+  // App cerrada: se abre directo en la alerta.
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(lista => {
-    for (const c of lista) if (c.url.startsWith(self.location.origin) && "focus" in c) return c.focus();
-    return clients.openWindow(destino);
+    const c = lista.find(c => c.url.startsWith(self.location.origin));
+    if (!c) return clients.openWindow(destino);
+    c.postMessage({ tipo: "dru-abrir", url: destino });
+    if ("focus" in c) return c.focus();
   }));
 });

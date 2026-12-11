@@ -1256,6 +1256,7 @@ async function initApp(){
   updateDraftsBadge();
   loadMetaStats();
   syncFromDB(); // Supabase: borradores/correcciones compartidos + badge de alertas (no bloquea)
+  if(window.abrirDestinoAviso)abrirDestinoAviso(); // se entró tocando un aviso
   if(!ARCHIVO_EFEM.length){try{const r=await fetch("efemerides.json");if(r.ok)ARCHIVO_EFEM=await r.json();}catch(e){}}
   DB=loadDB();
   const now=new Date();const dd=now.getDate(),mm=now.getMonth()+1,yy=now.getFullYear();
@@ -2517,7 +2518,7 @@ async function renderAlertas(){
     const d=a.publicado?new Date(a.publicado):new Date(a.creado);
     const ds=d.getDate()+"/"+(d.getMonth()+1)+" "+d.getHours()+":"+String(d.getMinutes()).padStart(2,"0");
     const nueva=!vistas.has(a.id);
-    return`<div class="step" style="margin-bottom:10px;${nueva?"border-left:3px solid var(--peach-deep)":""}">
+    return`<div class="step" id="alerta-${a.id}" style="margin-bottom:10px;${nueva?"border-left:3px solid var(--peach-deep)":""}">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
         ${nueva?'<span class="tag tag--peach">● Nueva</span>':""}
         <span class="tag tag--sky">${esc(a.keyword)}</span>
@@ -2531,6 +2532,13 @@ async function renderAlertas(){
       </div>
     </div>`;
   }).join("");
+  // Se llegó tocando un aviso: marca esas alertas y lleva a la primera
+  if(window.alertasFoco){
+    const els=window.alertasFoco.map(id=>document.getElementById("alerta-"+id)).filter(Boolean);
+    window.alertasFoco=null;
+    els.forEach(el=>el.style.boxShadow="0 0 0 3px var(--peach-deep)");
+    if(els[0])setTimeout(()=>els[0].scrollIntoView({behavior:"smooth",block:"center"}),50);
+  }
 }
 
 function marcarVista(id){
