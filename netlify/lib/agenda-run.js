@@ -1,6 +1,7 @@
 // IO de "Agenda ahora": lee fuentes, guarda en Supabase y clasifica con Haiku.
 // La lógica pura vive en agenda-core.js.
 const core = require("./agenda-core");
+const { enviarPush } = require("./push");
 const { FEEDS, parseFeed } = require("../functions/rss-trends");
 
 const MODELO = "claude-haiku-5-5";
@@ -129,7 +130,8 @@ async function leerAgenda(req, now, horas) {
   return core.computeAgenda(titulares, temas, now, horas);
 }
 
-// Manda el aviso por mail (Resend). Sin RESEND_API_KEY o AVISOS_EMAIL no se envía ni se marca nada.
+// Manda el aviso por mail (Resend). Sin RESEND_API_KEY o AVISOS_EMAIL no se envía por mail.
+// El tema se marca como avisado si salió por mail o por notificación.
 async function enviarAviso(temas) {
   const key = process.env.RESEND_API_KEY, to = process.env.AVISOS_EMAIL;
   if (!key || !to) return { sent: false, reason: "Falta RESEND_API_KEY o AVISOS_EMAIL" };
@@ -183,13 +185,21 @@ async function runRecolector(now = Date.now()) {
   const avisoIds = core.temasParaAviso(agenda);
   let avisos = 0, errorAviso = null;
   if (avisoIds.length) {
-    const r = await enviarAviso(agenda.filter(t => avisoIds.includes(t.id)));
-    if (r.sent) {
+    const temasAviso = agenda.filter(t => avisoIds.includes(t.id));
+    const [r, p] = await Promise.all([
+      enviarAviso(temasAviso),
+      enviarPush({
+        titulo: temasAviso.length === 1 ? "Tema caliente sin cubrir" : `${temasAviso.length} temas calientes sin cubrir`,
+        texto: temasAviso.map(t => t.titulo).join(" · "),
+        tag: "dru-agenda"
+      })
+    ]);
+    if (r.sent || p.sent) {
       // Solo se marca lo que realmente se avisó; si no se envió, se reintenta en la próxima corrida.
       await req(`/agenda_temas?id=in.(${avisoIds.join(",")})`, { method: "PATCH", body: JSON.stringify({ aviso_enviado: true }) });
       avisos = avisoIds.length;
     } else {
-      errorAviso = r.reason;
+      errorAviso = [r.reason, p.reason].filter(Boolean).join(" / ");
     }
   }
 

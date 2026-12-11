@@ -1,3 +1,4 @@
+const { enviarPush } = require("../lib/push");
 const CORS_ORIGIN = process.env.URL || "https://dru-plataforma.netlify.app";
 const HEADERS = {
   "Content-Type": "application/json",
@@ -116,7 +117,16 @@ async function checkAlertas(hours = 24) {
     body: JSON.stringify(matches)
   });
   const inserted = insRes.ok ? await insRes.json() : [];
-  return { configured: true, alertas: inserted, matched: matches.length, keywords: keywords.length };
+  let push = null;
+  if (inserted.length) {
+    const a = inserted[0];
+    push = await enviarPush({
+      titulo: inserted.length === 1 ? `Alerta: ${a.keyword}` : `${inserted.length} alertas nuevas`,
+      texto: inserted.length === 1 ? `${a.titulo} (${a.fuente})` : inserted.slice(0, 3).map(x => `${x.keyword}: ${x.titulo}`).join(" · "),
+      tag: "dru-alerta"
+    });
+  }
+  return { configured: true, alertas: inserted, matched: matches.length, keywords: keywords.length, push: push && { enviados: push.enviados, motivo: push.reason } };
 }
 
 exports.handler = async (event) => {
