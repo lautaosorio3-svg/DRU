@@ -887,7 +887,7 @@
               <div class="step-head"><span class="step-num step-num--peach">1</span><div class="step-title">Keywords vigiladas</div><div class="step-tag-row"><span class="tag tag--ghost">Compartidas con el equipo</span></div></div>
               <div class="step-help">Temas, personalidades o lugares. Si un titular de la región los menciona, se genera una alerta para todos.</div>
               <div style="display:flex;gap:6px;margin:12px 0">
-                <input class="fi" id="kw-input" placeholder="Ej: Salto Grande, intendente, tarifas…" style="flex:1;font-size:13px" onkeydown="if(event.key==='Enter')addKeyword()">
+                <input class="fi" id="kw-input" placeholder="Ej: Salto Grande · con coma busca todo junto: Concordia, Entre Ríos" style="flex:1;font-size:13px" onkeydown="if(event.key==='Enter')addKeyword()">
                 <button class="btn btn--primary btn--sm" onclick="addKeyword()">Agregar</button>
               </div>
               <div class="chips" id="kw-list" style="margin-bottom:0"></div>
@@ -2543,18 +2543,13 @@ async function renderKeywords(){
 }
 async function addKeyword(){
   const input=document.getElementById("kw-input");
-  // Varias keywords separadas por coma se guardan por separado (si no, nunca coinciden con un titular)
-  const palabras=[...new Set(input.value.split(",").map(p=>p.trim()).filter(Boolean))];
-  if(!palabras.length)return;
-  if(palabras.some(p=>p.length<3)){showToast("⚠ Mínimo 3 caracteres por keyword");return;}
-  const fallidas=[];
-  for(const palabra of palabras){
-    const r=await dbPost("insert","keywords",{row:{palabra,autor:currentUser?.name||""}});
-    if(!r)fallidas.push(palabra);
-  }
-  renderKeywords();
-  if(!fallidas.length){input.value="";showToast(palabras.length>1?`✓ ${palabras.length} keywords agregadas para todo el equipo`:"✓ Keyword agregada para todo el equipo");}
-  else{input.value=fallidas.join(", ");showToast("⚠ No se pudo guardar: "+fallidas.join(", ")+" (¿duplicada?)");}
+  // Con coma ("Concordia, Entre Ríos") es una sola keyword: el titular tiene que tener todas las partes
+  const palabra=input.value.split(",").map(p=>p.trim()).filter(Boolean).join(", ");
+  if(!palabra)return;
+  if(palabra.length<3){showToast("⚠ Mínimo 3 caracteres");return;}
+  const r=await dbPost("insert","keywords",{row:{palabra,autor:currentUser?.name||""}});
+  if(r){input.value="";renderKeywords();showToast("✓ Keyword agregada para todo el equipo");}
+  else showToast("⚠ No se pudo guardar (¿duplicada?)");
 }
 async function removeKeyword(id){
   await dbPost("delete","keywords",{id});
