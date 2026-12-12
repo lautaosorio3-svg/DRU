@@ -14,7 +14,6 @@ const EXTRA_RSS = [
   { source: "El Diario", city: "Paraná", url: "https://www.eldiario.com.ar/feed/" },
   { source: "Concordia Hoy", city: "Concordia", url: "https://www.concordiahoy.com/feed/" },
   // Sumados el 12/12/2026.
-  { source: "Concordia Directo", city: "Concordia", url: "https://concordiadirecto.com/feed/" },
   { source: "El Pueblo", city: "Salto (UY)", url: "https://elpueblodigital.uy/feed/" }
 ];
 // Google Noticias: lo que publican sobre la región otros medios que no leemos directo.
@@ -36,8 +35,8 @@ const IG_CUENTAS_FIJAS = [
   // Sumadas el 12/12/2026.
   "heraldoonline:El Heraldo:Concordia", "elpueblodigital.uy:El Pueblo:Salto (UY)",
   "concordia.municipalidad:Municipalidad de Concordia:Concordia", "concejodeliberanteconcordia:Concejo Deliberante de Concordia:Concordia",
-  "saltograndearg:Salto Grande:Concordia", "saltograndeuru:Salto Grande:Concordia", "cafesg:CAFESG:Concordia",
-  "policiadeentrerios:Policía de Entre Ríos:Entre Ríos", "gobiernoer:Gobierno de Entre Ríos:Paraná", "intendenciadesalto:Intendencia de Salto:Salto (UY)"
+  "saltograndearg:Salto Grande:Concordia", "saltograndeuru:Salto Grande:Concordia",
+  "policiadeentrerios:Policía de Entre Ríos:Entre Ríos", "gobiernoer:Gobierno de Entre Ríos:Paraná"
 ].join("; ");
 const DRU = { source: "DRU", city: "Concordia", url: "https://www.diarioriouruguay.com/sitemap-news.xml" };
 

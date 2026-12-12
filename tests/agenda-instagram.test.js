@@ -29,7 +29,7 @@ test("la lista fija de cuentas trae los medios y los organismos de la región", 
   const core = require("../netlify/lib/agenda-core");
   const c = core.parseIGCuentas(IG_CUENTAS_FIJAS);
   assert.deepEqual(c.slice(0, 4).map(x => x.usuario), ["eloncecom", "unoentrerios", "concordia24noticias", "despertarentrerriano"]);
-  assert.ok(["concordia.municipalidad", "policiadeentrerios", "saltograndearg", "cafesg", "intendenciadesalto"].every(u => c.some(x => x.usuario === u)));
+  assert.ok(["concordia.municipalidad", "policiadeentrerios", "saltograndearg", "gobiernoer"].every(u => c.some(x => x.usuario === u)));
   assert.equal(c.find(x => x.usuario === "heraldoonline").source, "El Heraldo"); // mismo nombre que en la web: no cuenta doble
   assert.equal(c[0].source, "El Once");
   assert.equal(c[1].source, "UNO Entre Ríos");
