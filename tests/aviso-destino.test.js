@@ -2,22 +2,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { avisosDeAlertas } = require("../netlify/functions/rss-trends");
+const { armarAviso } = require("../netlify/lib/avisos-core");
 
-const alerta = (id) => ({ id, keyword: "Concordia", titulo: "Titular " + id, fuente: "Medio" });
-
-test("hasta 3 alertas: un aviso por alerta que abre esa alerta", () => {
-  const avisos = avisosDeAlertas([alerta(7), alerta(9)]);
-  assert.equal(avisos.length, 2);
-  assert.equal(avisos[0].url, "/?pagina=alertas&alerta=7");
-  assert.equal(avisos[1].tag, "dru-alerta-9");
-});
-
-test("más de 3 alertas: un aviso que abre Alertas con todas marcadas", () => {
-  const avisos = avisosDeAlertas([1, 2, 3, 4].map(alerta));
-  assert.equal(avisos.length, 1);
-  assert.equal(avisos[0].titulo, "4 alertas nuevas");
-  assert.equal(avisos[0].url, "/?pagina=alertas&alerta=1,2,3,4");
+test("el aviso de una alerta abre esa alerta; si hay más, lo dice", () => {
+  const c = (id) => ({ clave: "alerta:" + id, tipo: "alerta", id, keyword: "Concordia", titulo: "Titular " + id, fuentes: ["Medio"] });
+  const uno = armarAviso([c(7)]);
+  assert.equal(uno.url, "/?pagina=alertas&alerta=7");
+  assert.equal(uno.tag, "dru-alerta-7");
+  assert.equal(uno.titulo, "Alerta: Concordia");
+  assert.match(armarAviso([c(7), c(9)]).texto, /y 1 más$/);
 });
 
 function swConClientes(lista) {

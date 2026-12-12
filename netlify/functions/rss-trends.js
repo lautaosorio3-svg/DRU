@@ -1,4 +1,3 @@
-const { enviarPush } = require("../lib/push");
 const CORS_ORIGIN = process.env.URL || "https://dru-plataforma.netlify.app";
 const HEADERS = {
   "Content-Type": "application/json",
@@ -88,23 +87,6 @@ function normalize(s) {
   return (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
-// Avisos al teléfono para alertas nuevas. Hasta 3: uno por alerta, y tocarlo abre esa alerta.
-// Más de 3: un solo aviso que abre Alertas con todas las nuevas marcadas.
-function avisosDeAlertas(alertas) {
-  if (alertas.length <= 3) return alertas.map(a => ({
-    titulo: `Alerta: ${a.keyword}`,
-    texto: `${a.titulo} (${a.fuente})`,
-    url: `/?pagina=alertas&alerta=${a.id}`,
-    tag: `dru-alerta-${a.id}`
-  }));
-  return [{
-    titulo: `${alertas.length} alertas nuevas`,
-    texto: alertas.slice(0, 3).map(x => `${x.keyword}: ${x.titulo}`).join(" · "),
-    url: `/?pagina=alertas&alerta=${alertas.slice(0, 30).map(a => a.id).join(",")}`,
-    tag: "dru-alerta"
-  }];
-}
-
 // Matchea titulares contra keywords vigiladas y guarda alertas nuevas (dedupe por link).
 // Sin items, lee todas las fuentes de la Agenda (medios, Google Noticias e Instagram).
 async function checkAlertas(hours = 24, items = null) {
@@ -137,14 +119,8 @@ async function checkAlertas(hours = 24, items = null) {
     body: JSON.stringify(matches)
   });
   const inserted = insRes.ok ? await insRes.json() : [];
-  let push = null;
-  if (inserted.length) {
-    const res = [];
-    for (const aviso of avisosDeAlertas(inserted)) res.push(await enviarPush(aviso));
-    const enviados = res.reduce((n, r) => n + r.enviados, 0);
-    push = { enviados, reason: enviados ? null : res.map(r => r.reason).find(Boolean) };
-  }
-  return { configured: true, alertas: inserted, matched: matches.length, keywords: keywords.length, push: push && { enviados: push.enviados, motivo: push.reason } };
+  // El aviso al celular no sale de acá: lo decide el filtro con puntaje de la corrida programada (agenda-run.js).
+  return { configured: true, alertas: inserted, matched: matches.length, keywords: keywords.length };
 }
 
 exports.handler = async (event) => {
@@ -171,7 +147,6 @@ exports.handler = async (event) => {
 
 // Compartido con netlify/lib/agenda-run.js (corre cada 5 minutos)
 exports.checkAlertas = checkAlertas;
-exports.avisosDeAlertas = avisosDeAlertas;
 exports.fetchAllFeeds = fetchAllFeeds;
 // Compartido con netlify/lib/agenda-run.js (Agenda ahora)
 exports.FEEDS = FEEDS;
