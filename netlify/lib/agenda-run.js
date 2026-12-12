@@ -225,7 +225,8 @@ function planCorrida(now) {
   return { ig: cada15, clasificar: cada15 };
 }
 
-async function runRecolector(now = Date.now(), { ig = true, clasificar = true } = {}) {
+// La opción se llama conIA adentro para no tapar la función clasificar().
+async function runRecolector(now = Date.now(), { ig = true, clasificar: conIA = true } = {}) {
   const req = supa();
   if (!req) return { configured: false };
   const t0 = Date.now();
@@ -251,7 +252,7 @@ async function runRecolector(now = Date.now(), { ig = true, clasificar = true } 
   }
 
   let clasificados = 0, errorIA = null;
-  const pendientes = clasificar ? await req(`/agenda_titulares?select=id,titulo,fuente,publicado&tema_id=is.null&publicado=gte.${d24}&order=publicado.desc&limit=${LOTE}`) : [];
+  const pendientes = conIA ? await req(`/agenda_titulares?select=id,titulo,fuente,publicado&tema_id=is.null&publicado=gte.${d24}&order=publicado.desc&limit=${LOTE}`) : [];
   if (pendientes.length) {
     try {
       const temas = await req(`/agenda_temas?select=id,titulo,categoria&ultimo_visto=gte.${d24}&order=ultimo_visto.desc&limit=300`);
