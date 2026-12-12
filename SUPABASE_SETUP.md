@@ -182,6 +182,7 @@ create table agenda_temas (
   id bigint primary key generated always as identity,
   titulo text not null,
   categoria text not null,
+  alcance text,
   primer_visto timestamptz not null,
   ultimo_visto timestamptz not null,
   aviso_enviado boolean default false,

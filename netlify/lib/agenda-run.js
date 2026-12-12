@@ -110,7 +110,7 @@ async function clasificar(titulares, temas) {
   return core.parseClassification(uso && uso.input, titulares.length, temas);
 }
 
-async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos }) {
+async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos, alcances = [] }) {
   const grupos = new Map(); // "id:123" | "ref:N1" → titulares
   for (const a of asignaciones) {
     const key = a.temaId != null ? "id:" + a.temaId : "ref:" + a.ref;
@@ -123,7 +123,7 @@ async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos }) {
   if (usados.length) {
     const filas = usados.map(n => {
       const f = fechas(grupos.get("ref:" + n.ref));
-      return { titulo: n.titulo, categoria: n.categoria, primer_visto: f[0], ultimo_visto: f[f.length - 1] };
+      return { titulo: n.titulo, categoria: n.categoria, alcance: n.alcance, primer_visto: f[0], ultimo_visto: f[f.length - 1] };
     });
     const creados = await req("/agenda_temas", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(filas) });
     usados.forEach((n, i) => refToId.set(n.ref, creados[i].id));
@@ -138,6 +138,10 @@ async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos }) {
       ops.push(req(`/agenda_temas?id=eq.${temaId}&ultimo_visto=lt.${enc(max)}`, { method: "PATCH", body: JSON.stringify({ ultimo_visto: max }) }));
     }
   }
+  // Temas de antes del alcance: se completa la primera vez que reciben titulares nuevos.
+  for (const { temaId, alcance } of alcances) {
+    ops.push(req(`/agenda_temas?id=eq.${temaId}&alcance=is.null`, { method: "PATCH", body: JSON.stringify({ alcance }) }));
+  }
   await Promise.all(ops);
   return asignaciones.length;
 }
@@ -146,7 +150,7 @@ async function leerAgenda(req, now, horas) {
   const d24 = enc(isoAgo(now, 24));
   const [titulares, temas] = await Promise.all([
     req(`/agenda_titulares?select=tema_id,titulo,fuente,ciudad,link,publicado,es_dru&tema_id=not.is.null&publicado=gte.${d24}&order=publicado.desc&limit=1000`),
-    req(`/agenda_temas?select=id,titulo,categoria,aviso_enviado&ultimo_visto=gte.${d24}&order=ultimo_visto.desc&limit=1000`)
+    req(`/agenda_temas?select=id,titulo,categoria,alcance,aviso_enviado&ultimo_visto=gte.${d24}&order=ultimo_visto.desc&limit=1000`)
   ]);
   return core.computeAgenda(titulares, temas, now, horas);
 }
