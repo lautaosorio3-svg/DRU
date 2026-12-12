@@ -16,7 +16,7 @@ function simular(t, { resendOk = true } = {}) {
     if (!url.includes("supabase")) return new Response("<rss></rss>");
     if (metodo !== "GET") return new Response("");
     if (url.includes("/agenda_titulares?select=tema_id")) return new Response(JSON.stringify(titulares));
-    if (url.includes("/agenda_temas?select=id,titulo,categoria,alcance,aviso_enviado")) return new Response(JSON.stringify(temas));
+    if (url.includes("/agenda_temas?select=id,titulo,categoria,alcance,urgente,aviso_enviado")) return new Response(JSON.stringify(temas));
     return new Response("[]");
   });
   return llamadas;

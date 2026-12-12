@@ -23,7 +23,7 @@ Con esto conseguimos:
 Navegador (panel DRU)
    │  nunca habla directo con Supabase
    ▼
-Netlify Functions (db.js, rss-trends.js, rss-alertas.js)
+Netlify Functions (db.js, rss-trends.js, agenda-recolector.js)
    │  acá vive la llave secreta
    ▼
 Supabase (base de datos compartida)
@@ -183,6 +183,7 @@ create table agenda_temas (
   titulo text not null,
   categoria text not null,
   alcance text,
+  urgente boolean not null default false,
   primer_visto timestamptz not null,
   ultimo_visto timestamptz not null,
   aviso_enviado boolean default false,

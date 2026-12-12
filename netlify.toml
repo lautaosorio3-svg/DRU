@@ -6,13 +6,10 @@
 [functions]
   node_bundler = "esbuild"
 
-# Revisa los feeds RSS cada hora y guarda alertas en Supabase
-[functions."rss-alertas"]
-  schedule = "@hourly"
-
-# Agenda ahora: recolecta titulares regionales y los agrupa en temas
+# Agenda ahora: recolecta titulares regionales, revisa las alertas por palabra
+# y agrupa en temas (Instagram y la IA, cada 15 min; ver planCorrida)
 [functions."agenda-recolector"]
-  schedule = "*/15 * * * *"
+  schedule = "*/5 * * * *"
 
 [[headers]]
   for = "/*"
