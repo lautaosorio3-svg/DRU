@@ -2657,7 +2657,9 @@ function renderAgendaList(){
   }
   list.innerHTML=temas.map(t=>{
     const alerta=t.caliente&&t.regional&&!t.cubierto_dru;
-    return`<div class="step" style="margin-bottom:10px;${alerta?"border-left:3px solid var(--peach-deep)":""}">
+    const ajenos=t.titulares.filter(h=>!h.es_dru);
+    const nota=ajenos.find(h=>h.link&&!/news\.google\.com/.test(h.link))||ajenos[0]||t.titulares[0];
+    return`<div class="step" id="tema-${t.id}" style="margin-bottom:10px;${alerta?"border-left:3px solid var(--peach-deep)":""}">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
         ${t.caliente?'<span class="tag tag--peach">🔥 Caliente</span>':""}
         <span class="tag tag--sky">${esc(t.categoria)}</span>
@@ -2671,11 +2673,18 @@ function renderAgendaList(){
         <ul style="margin:8px 0 0 18px;font-size:13px;line-height:1.6">${t.titulares.map(h=>`<li><a href="${encodeURI(h.link||"#")}" target="_blank" rel="noreferrer">${esc(h.titulo)}</a> <span class="font-mono" style="font-size:11px;color:var(--ink-4)">${esc(h.fuente)} · ${agendaHace(h.publicado)}</span></li>`).join("")}</ul>
       </details>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${nota&&nota.link?`<a class="btn btn--ghost btn--sm" href="${encodeURI(nota.link)}" target="_blank" rel="noreferrer">Leer nota →</a>`:""}
         <button class="btn btn--ghost btn--sm" onclick="agendaAngulo(${t.id})">Buscar ángulo DRU</button>
         <button class="btn btn--ghost btn--sm" onclick="agendaBorrador(${t.id})">Guardar en borradores</button>
       </div>
     </div>`;
   }).join("");
+  // Se llegó tocando un aviso: marca ese tema y lleva hasta él
+  if(window.temaFoco){
+    const el=document.getElementById("tema-"+window.temaFoco);
+    window.temaFoco=null;
+    if(el){el.style.boxShadow="0 0 0 3px var(--peach-deep)";setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"center"}),50);}
+  }
 }
 function agendaAngulo(id){
   const t=agendaTemas.find(x=>x.id===id);if(!t)return;

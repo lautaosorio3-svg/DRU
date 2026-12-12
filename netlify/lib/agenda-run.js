@@ -170,6 +170,26 @@ async function puntuar(candidatos, recientes) {
   return avisos.parseScores(uso && uso.input, candidatos.length);
 }
 
+// Texto de cada candidato: el guardado (texto completo de un posteo de Instagram) o el de la nota
+// en la web del medio. Lo que no se puede leer queda sin texto y no se avisa.
+async function leerNota(link) {
+  if (!avisos.esLeible(link) || /(^|\.)instagram\.com\//.test(link.replace(/^https:\/\//, ""))) return "";
+  try {
+    const r = await fetch(link, { headers: { "User-Agent": UA, "Accept-Language": "es-AR,es;q=0.9" }, redirect: "follow", signal: AbortSignal.timeout(8000) });
+    return r.ok ? avisos.extraerTexto(await r.text()) : "";
+  } catch { return ""; }
+}
+async function textosDe(req, candidatos) {
+  const links = [...new Set(candidatos.map(c => c.nota.link).filter(Boolean))];
+  const guardados = links.length
+    ? await req(`/agenda_titulares?select=link,texto&texto=not.is.null&link=in.(${links.map(l => '"' + l.replace(/"/g, "") + '"').map(enc).join(",")})`).catch(() => [])
+    : [];
+  const porLink = new Map(guardados.map(g => [g.link, g.texto]));
+  await Promise.all(candidatos.map(async c => {
+    c.texto = (porLink.get(c.nota.link) || "").slice(0, 1200) || await leerNota(c.nota.link);
+  }));
+}
+
 // Filtro de avisos al celular. Cada candidato se evalúa una sola vez y queda registrado en la
 // tabla avisos (enviado o no, con su puntaje y motivo). Como mucho un aviso por corrida.
 async function filtrarYAvisar(req, now, grupos) {
@@ -177,7 +197,11 @@ async function filtrarYAvisar(req, now, grupos) {
   const candidatos = avisos.armarCandidatos(grupos, now, new Set(previos.map(p => p.clave)));
   if (!candidatos.length) return { evaluados: 0, enviados: 0, senales: 0, error: null };
   const enviadosAntes = previos.filter(p => p.enviado);
-  const scores = await puntuar(candidatos, enviadosAntes.slice(0, 20).map(p => p.titulo));
+  await textosDe(req, candidatos);
+  // Solo se puntúa lo que tiene nota para leer; el resto queda registrado sin aviso.
+  const conTexto = candidatos.filter(c => c.texto);
+  const puntos = conTexto.length ? await puntuar(conTexto, enviadosAntes.slice(0, 20).map(p => p.titulo)) : [];
+  const scores = candidatos.map(c => (c.texto ? puntos[conTexto.indexOf(c)] : null));
   const { enviar, filas } = avisos.decidir(candidatos, scores, now, enviadosAntes[0] && enviadosAntes[0].creado);
   let p = { sent: false, reason: null };
   if (enviar.length) {
@@ -291,12 +315,12 @@ async function runRecolector(now = Date.now(), { ig = true, clasificar: conIA = 
     await req("/agenda_titulares?on_conflict=link", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates" },
-      body: JSON.stringify(nuevos.map(i => ({ link: i.link, titulo: i.title.slice(0, 300), fuente: i.source, ciudad: i.city, publicado: i.date, es_dru: !!i.es_dru })))
+      body: JSON.stringify(nuevos.map(i => ({ link: i.link, titulo: i.title.slice(0, 300), fuente: i.source, ciudad: i.city, publicado: i.date, es_dru: !!i.es_dru, texto: i.texto || null })))
     });
   }
 
   let clasificados = 0, errorIA = null;
-  const pendientes = conIA ? await req(`/agenda_titulares?select=id,titulo,fuente,publicado&tema_id=is.null&publicado=gte.${d24}&order=publicado.desc&limit=${LOTE}`) : [];
+  const pendientes = conIA ? await req(`/agenda_titulares?select=id,titulo,fuente,ciudad,publicado&tema_id=is.null&publicado=gte.${d24}&order=publicado.desc&limit=${LOTE}`) : [];
   if (pendientes.length) {
     try {
       const temas = await req(`/agenda_temas?select=id,titulo,categoria&ultimo_visto=gte.${d24}&order=ultimo_visto.desc&limit=300`);

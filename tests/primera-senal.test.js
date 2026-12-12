@@ -102,6 +102,7 @@ function simularCorrida(t, { temas, titulares }) {
     if (metodo !== "GET") return new Response("");
     if (url.includes("/push_suscripciones")) return new Response(JSON.stringify([{ endpoint: "https://push.example/1", p256dh: "a", auth: "b" }]));
     if (url.includes("/agenda_titulares?select=tema_id")) return new Response(JSON.stringify(titulares));
+    if (url.includes("/agenda_titulares?select=link,texto")) return new Response(JSON.stringify(titulares.map(x => ({ link: x.link, texto: "Una vivienda de calle Pellegrini se incendió esta tarde y los bomberos trabajan en el lugar para controlar el fuego." }))));
     if (url.includes("/agenda_temas?select=id,titulo,categoria,alcance,urgente,aviso_enviado")) return new Response(JSON.stringify(temas));
     return new Response("[]");
   });
@@ -147,7 +148,7 @@ test("la corrida con IA llama a la clasificación y crea el tema", async (t) => 
     if (!url.includes("supabase")) return new Response("<rss></rss>");
     if (metodo === "POST" && url.includes("/agenda_temas")) return new Response(JSON.stringify([{ id: 77 }]));
     if (metodo !== "GET") return new Response("");
-    if (url.includes("/agenda_titulares?select=id,titulo,fuente,publicado&tema_id=is.null")) return new Response(JSON.stringify([pendiente]));
+    if (url.includes("/agenda_titulares?select=id,titulo,fuente,ciudad,publicado&tema_id=is.null")) return new Response(JSON.stringify([pendiente]));
     return new Response("[]");
   });
   const { runRecolector } = require("../netlify/lib/agenda-run");

@@ -197,6 +197,7 @@ create table agenda_titulares (
   ciudad text,
   publicado timestamptz not null,
   es_dru boolean default false,
+  texto text,                     -- texto completo de un posteo de Instagram
   tema_id bigint references agenda_temas(id) on delete set null,
   creado timestamptz default now()
 );
@@ -211,6 +212,10 @@ alter table agenda_titulares enable row level security;
 El filtro que decide qué alertas y temas avisan al celular guarda cada decisión
 (enviado o no, puntaje y motivo) en la tabla `avisos`. El bloque está en
 `docs/sql/avisos.sql`.
+
+Antes de puntuar, el filtro lee el texto de la nota; de los posteos de Instagram usa
+el texto completo, guardado en `agenda_titulares.texto`. En una base que ya tenía la
+tabla: `alter table agenda_titulares add column if not exists texto text;`
 
 ---
 

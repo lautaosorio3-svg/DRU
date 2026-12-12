@@ -19,7 +19,7 @@ test("parseIGMedia usa la primera línea con texto como título", () => {
     { permalink: "https://www.instagram.com/p/ghi/", timestamp: "2026-12-11T12:00:00+0000" }
   ] } } };
   assert.deepEqual(core.parseIGMedia(json, { source: "El Once", city: "Paraná" }), [
-    { source: "El Once", city: "Paraná", title: "Corte total de la ruta 14 a la altura de Concordia", link: "https://www.instagram.com/p/abc/", date: "2026-12-11T12:00:00.000Z" }
+    { source: "El Once", city: "Paraná", title: "Corte total de la ruta 14 a la altura de Concordia", link: "https://www.instagram.com/p/abc/", date: "2026-12-11T12:00:00.000Z", texto: "🔴 Corte total de la ruta 14 a la altura de Concordia #Concordia" }
   ]);
   assert.deepEqual(core.parseIGMedia({ error: { message: "x" } }, {}), []);
 });

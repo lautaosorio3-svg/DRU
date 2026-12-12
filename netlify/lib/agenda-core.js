@@ -46,7 +46,7 @@ function parseIGMedia(json, meta) {
     if (!linea || !/^https:\/\/(www\.)?instagram\.com\//.test(m.permalink || "") || !m.timestamp) continue;
     const d = new Date(m.timestamp);
     if (isNaN(d)) continue;
-    out.push({ source: meta.source, city: meta.city, title: linea.slice(0, 300), link: m.permalink, date: d.toISOString() });
+    out.push({ source: meta.source, city: meta.city, title: linea.slice(0, 300), link: m.permalink, date: d.toISOString(), texto: String(m.caption).replace(/\s+/g, " ").trim().slice(0, 1500) });
   }
   return out;
 }
@@ -96,7 +96,7 @@ const CLASSIFY_TOOL = {
 
 function buildClassifyPrompt(titulares, temas) {
   const activos = temas.length ? temas.map(x => `#${x.id} | ${x.titulo} (${x.categoria})`).join("\n") : "(ninguno)";
-  const nuevos = titulares.map((x, i) => `T${i} | ${x.titulo} — ${x.fuente}`).join("\n");
+  const nuevos = titulares.map((x, i) => `T${i} | ${x.titulo} — ${x.fuente}${x.ciudad ? ` (${x.ciudad})` : ""}`).join("\n");
   return `Sos editor de agenda de un diario de Entre Ríos. Agrupá los titulares nuevos de medios regionales en TEMAS: un tema es un mismo hecho o asunto concreto de agenda, no una categoría general. Dos titulares van al mismo tema solo si hablan del mismo hecho; ante la duda, temas separados.
 
 TEMAS ACTIVOS (últimas 24 h):
@@ -109,7 +109,8 @@ Reglas:
 - Cada titular nuevo (T0, T1…) va en exactamente un grupo. Leé el texto de cada titular antes de ubicarlo; no lo ubiques por cercanía en la lista.
 - Si el hecho ya es un tema activo, usá su número como tema_id (#123 → 123) y copiá su título EXACTO en "titulo". No crees un tema nuevo que repita uno activo.
 - Si no, creá un grupo con tema_id null. Varios titulares nuevos del mismo hecho van en el mismo grupo nuevo.
-- Título de tema nuevo: neutro y descriptivo, máx 80 caracteres, sin datos que no estén en los titulares.
+- Título de tema nuevo: neutro y descriptivo, máx 80 caracteres, sin datos que no estén en los titulares. Nunca agregues un lugar que los titulares no nombran.
+- Entre paréntesis va la ciudad del medio. Si el titular no dice dónde pasa el hecho, tomá esa ciudad como el lugar: un titular sin lugar de un medio de Salto (UY) es de Salto, no de Concordia.
 - Categoría "rutina": información de servicio repetitiva (pronóstico diario, loterías, cronogramas de pago, farmacias de turno).
 - Alcance (lo decide el hecho, no el medio que lo publica):
   · "local": pasa en Concordia o en la región de Salto Grande (Federación, Chajarí, Los Charrúas, Puerto Yeruá, el lago y la represa).

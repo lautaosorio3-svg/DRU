@@ -94,7 +94,7 @@
 
   if (soportado()) registro().catch(() => {});
 
-  // Al tocar un aviso: abre la sección y la alerta que lo disparó (?pagina=alertas&alerta=12,13).
+  // Al tocar un aviso: abre la sección y la alerta o el tema que lo disparó (?pagina=alertas&alerta=12,13 o ?pagina=agenda&tema=5).
   // Si todavía no hay sesión, espera al login (initApp llama a abrirDestinoAviso).
   let destino = null;
   function leerDestino(url) {
@@ -102,13 +102,15 @@
     const pagina = p.get("pagina");
     if (!pagina || !document.getElementById("page-" + pagina)) return null;
     const alertas = (p.get("alerta") || "").split(",").map(Number).filter(n => n > 0);
-    return { pagina, alertas };
+    const tema = Number(p.get("tema")) || null;
+    return { pagina, alertas, tema };
   }
   window.abrirDestinoAviso = function () {
     if (!destino || typeof currentUser === "undefined" || !currentUser || typeof showPage !== "function") return;
     const d = destino;
     destino = null;
     if (d.alertas.length) window.alertasFoco = d.alertas;
+    if (d.tema) window.temaFoco = d.tema;
     const nav = Array.from(document.querySelectorAll(".sb-item")).find(n => (n.getAttribute("onclick") || "").includes("'" + d.pagina + "'"));
     showPage(d.pagina, nav);
   };

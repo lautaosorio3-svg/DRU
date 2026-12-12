@@ -30,21 +30,56 @@ const esNoche = (now) => horaLocal(now) < 7;
 const fresco = (fecha, now) => !!fecha && now - new Date(fecha).getTime() <= FRESCURA_MIN * 60e3;
 
 // Arma los candidatos de esta corrida. Descarta lo viejo y lo que ya se evaluó (claves en `evaluadas`).
+// Google Noticias guarda un enlace propio que no lleva a la nota del medio: no se puede leer.
+function esLeible(link) {
+  try { const u = new URL(link); return u.protocol === "https:" && !/(^|\.)news\.google\.com$/.test(u.hostname); } catch { return false; }
+}
+// El titular original del medio, no el título que la IA le puso al tema: de un tema se usa
+// el primer titular ajeno a DRU que se pueda leer.
+function notaDeTema(t) {
+  const ajenos = (t.titulares || []).filter(x => !x.es_dru);
+  const n = ajenos.find(x => esLeible(x.link)) || ajenos[0] || {};
+  return { titulo: n.titulo || t.titulo, fuente: n.fuente || t.primera_fuente, ciudad: n.ciudad || "", link: n.link || "" };
+}
+
 function armarCandidatos({ alertas = [], calientes = [], senales = [] }, now, evaluadas = new Set()) {
   const out = [];
   for (const a of alertas) {
     if (!fresco(a.publicado, now)) continue;
-    out.push({ clave: "alerta:" + a.id, tipo: "alerta", id: a.id, titulo: a.titulo, fuentes: [a.fuente], keyword: a.keyword, publicado: a.publicado });
+    out.push({ clave: "alerta:" + a.id, tipo: "alerta", id: a.id, titulo: a.titulo, fuentes: [a.fuente], keyword: a.keyword, publicado: a.publicado,
+      nota: { titulo: a.titulo, fuente: a.fuente, ciudad: a.ciudad || "", link: a.link || "" } });
   }
   for (const t of calientes) {
     if (!fresco(t.titulares[0] && t.titulares[0].publicado, now)) continue;
-    out.push({ clave: "caliente:" + t.id, tipo: "caliente", id: t.id, titulo: t.titulo, fuentes: [...new Set(t.titulares.filter(x => !x.es_dru).map(x => x.fuente))], publicado: t.titulares[0].publicado });
+    const nota = notaDeTema(t);
+    out.push({ clave: "caliente:" + t.id, tipo: "caliente", id: t.id, titulo: nota.titulo, fuentes: [...new Set(t.titulares.filter(x => !x.es_dru).map(x => x.fuente))], publicado: t.titulares[0].publicado, nota });
   }
   for (const t of senales) {
     if (!fresco(t.primer_visto, now)) continue;
-    out.push({ clave: "senal:" + t.id, tipo: "senal", id: t.id, titulo: t.titulo, fuentes: [t.primera_fuente], publicado: t.primer_visto });
+    const nota = notaDeTema(t);
+    out.push({ clave: "senal:" + t.id, tipo: "senal", id: t.id, titulo: nota.titulo, fuentes: [nota.fuente], publicado: t.primer_visto, nota });
   }
   return out.filter(c => !evaluadas.has(c.clave));
+}
+
+// Texto de la nota a partir de su HTML: los párrafos del cuerpo, o la descripción de la página.
+const entidades = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+function limpiar(s) {
+  return String(s).replace(/<[^>]+>/g, " ")
+    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => e[0] === "#" ? String.fromCodePoint(parseInt(e.slice(1).replace(/^x/i, ""), /^#x/i.test(e) ? 16 : 10) || 32) : entidades[e.toLowerCase()] ?? m)
+    .replace(/\s+/g, " ").trim();
+}
+function extraerTexto(html, max = 1200) {
+  const h = String(html || "").replace(/<(script|style|noscript|nav|header|footer|aside|form)\b[\s\S]*?<\/\1>/gi, " ");
+  const parrafos = (h.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) || []).map(limpiar).filter(p => p.length >= 60);
+  let texto = parrafos.join(" ");
+  if (texto.length < 120) {
+    const m = /<meta[^>]+(?:property|name)=["'](?:og:description|description)["'][^>]+content=["']([^"']*)["']/i.exec(h)
+      || /<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["'](?:og:description|description)["']/i.exec(h);
+    const desc = m ? limpiar(m[1]) : "";
+    if (desc.length > texto.length) texto = desc;
+  }
+  return texto.length >= 80 ? texto.slice(0, max) : "";
 }
 
 const SCORE_TOOL = {
@@ -74,11 +109,15 @@ const SCORE_TOOL = {
 function buildScorePrompt(candidatos, recientes = []) {
   const lista = candidatos.map((c, i) => {
     const extra = c.tipo === "caliente" ? ` [tema caliente: ${c.fuentes.length} medios]` : c.tipo === "senal" ? " [primera señal, un solo medio]" : "";
-    return `N${i}: ${c.titulo} (${c.fuentes.join(", ")})${extra}`;
+    const n = c.nota || { titulo: c.titulo, fuente: c.fuentes[0] };
+    const medio = n.ciudad ? `${n.fuente}, ${n.ciudad}` : n.fuente;
+    return `N${i}:${extra} Titular de ${medio}: "${n.titulo}"\n    Texto de la nota: ${c.texto || "(no se pudo leer)"}`;
   }).join("\n");
   const avisados = recientes.length ? recientes.map(r => "- " + r).join("\n") : "(ninguno)";
   return `Sos editor de guardia de Diario Río Uruguay, en Concordia (Entre Ríos), sobre el lago de Salto Grande.
 Decidí qué notas merecen un aviso inmediato al celular de la redacción. Cada aviso interrumpe: tiene que valer la pena.
+
+Juzgá cada nota solo por su titular original y el texto de la nota. No supongas el lugar: si ni el titular ni el texto dicen que pasa en Concordia o la región, no la trates como local. Lo que pasa en Salto (Uruguay) vale menos, salvo que afecte a Concordia (puente, represa, lago, frontera). Si el texto no confirma lo que dice el titular, bajá el puntaje.
 
 Puntaje de 0 a 10:
 - 9-10: emergencia o riesgo para la gente ahora (incendio, temporal con alerta, evacuación, corte masivo de agua, luz o ruta, muerte o hecho grave) en Concordia, la región de Salto Grande o con impacto directo en Entre Ríos.
@@ -118,10 +157,11 @@ function puntajeFinal(c, s) {
 function decidir(candidatos, scores, now, ultimoAviso) {
   const umbral = esNoche(now) ? UMBRAL_NOCHE : UMBRAL;
   const evaluados = candidatos.map((c, i) => ({ c, s: scores[i], final: puntajeFinal(c, scores[i]) }));
-  const pasan = evaluados.filter(e => e.s && !e.s.repetida && e.final >= umbral).sort((a, b) => b.final - a.final);
+  // Sin el texto de la nota no se avisa: un titular solo no alcanza.
+  const pasan = evaluados.filter(e => e.c.texto && e.s && !e.s.repetida && e.final >= umbral).sort((a, b) => b.final - a.final);
   const espera = ultimoAviso && now - new Date(ultimoAviso).getTime() < ESPACIO_MIN * 60e3;
   const enviar = pasan.length && (!espera || pasan[0].final >= UMBRAL_NOCHE) ? pasan.map(e => e.c) : [];
-  const motivoDe = (e) => !e.s ? "sin puntaje" : e.s.repetida ? "repetida" : e.final < umbral ? (esNoche(now) && e.final >= UMBRAL ? "de noche" : "puntaje bajo")
+  const motivoDe = (e) => !e.c.texto ? "sin nota para leer" : !e.s ? "sin puntaje" : e.s.repetida ? "repetida" : e.final < umbral ? (esNoche(now) && e.final >= UMBRAL ? "de noche" : "puntaje bajo")
     : enviar.length ? "" : "espera entre avisos";
   const filas = evaluados.map(e => ({
     clave: e.c.clave, tipo: e.c.tipo, titulo: String(e.c.titulo).slice(0, 300), fuente: e.c.fuentes.join(", ").slice(0, 300),
@@ -135,9 +175,10 @@ function armarAviso(enviar) {
   const [c] = enviar;
   const mas = enviar.length - 1;
   const titulo = c.tipo === "alerta" ? `Alerta: ${c.keyword}` : c.tipo === "caliente" ? "Tema caliente sin cubrir" : `Primera señal: ${c.fuentes[0]}`;
-  const url = c.tipo === "alerta" ? `/?pagina=alertas&alerta=${c.id}` : "/?pagina=agenda";
-  const texto = `${c.titulo} (${c.fuentes.slice(0, 3).join(", ")})` + (mas ? ` · y ${mas} más` : "");
+  const url = c.tipo === "alerta" ? `/?pagina=alertas&alerta=${c.id}` : `/?pagina=agenda&tema=${c.id}`;
+  const medio = c.nota && c.nota.ciudad ? `${c.nota.fuente}, ${c.nota.ciudad}` : c.fuentes.slice(0, 3).join(", ");
+  const texto = `${c.titulo} (${medio})` + (mas ? ` · y ${mas} más` : "");
   return { titulo, texto, url, tag: "dru-" + c.clave.replace(":", "-") };
 }
 
-module.exports = { NIVEL_1, NIVEL_2, UMBRAL, UMBRAL_NOCHE, FRESCURA_MIN, ESPACIO_MIN, SCORE_TOOL, nivelMedio, esNoche, armarCandidatos, buildScorePrompt, parseScores, puntajeFinal, decidir, armarAviso };
+module.exports = { NIVEL_1, NIVEL_2, UMBRAL, UMBRAL_NOCHE, FRESCURA_MIN, ESPACIO_MIN, SCORE_TOOL, nivelMedio, esNoche, esLeible, extraerTexto, armarCandidatos, buildScorePrompt, parseScores, puntajeFinal, decidir, armarAviso };
