@@ -118,3 +118,31 @@ test("la corrida manda la primera señal y marca el tema como avisado", async (t
   assert.deepEqual(JSON.parse(marca.body), { aviso_enviado: true });
   assert.equal(ll.filter(l => l.url.startsWith("https://graph.facebook.com")).length, 0);
 });
+
+test("la corrida con IA llama a la clasificación y crea el tema", async (t) => {
+  const ahora = Date.now();
+  process.env.ANTHROPIC_API_KEY = "k";
+  t.after(() => { delete process.env.ANTHROPIC_API_KEY; });
+  const pendiente = { id: 41, titulo: "Corte de luz en barrio La Bianca", fuente: "Concordia Hoy", publicado: new Date(ahora - 5 * 60e3).toISOString() };
+  const ll = [];
+  t.mock.method(globalThis, "fetch", async (url, opts = {}) => {
+    const metodo = opts.method || "GET";
+    ll.push({ url, metodo, body: opts.body });
+    if (url.startsWith("https://api.anthropic.com")) {
+      return new Response(JSON.stringify({ content: [{ type: "tool_use", name: "agrupar_titulares", input: { grupos: [{ titulares: ["T0"], titulo: "Corte de luz en La Bianca", categoria: "sociedad", alcance: "local", urgente: true }] } }] }));
+    }
+    if (!url.includes("supabase")) return new Response("<rss></rss>");
+    if (metodo === "POST" && url.includes("/agenda_temas")) return new Response(JSON.stringify([{ id: 77 }]));
+    if (metodo !== "GET") return new Response("");
+    if (url.includes("/agenda_titulares?select=id,titulo,fuente,publicado&tema_id=is.null")) return new Response(JSON.stringify([pendiente]));
+    return new Response("[]");
+  });
+  const { runRecolector } = require("../netlify/lib/agenda-run");
+  const r = await runRecolector(ahora, { ig: false, clasificar: true });
+  assert.equal(r.errorIA, null);
+  assert.equal(r.clasificados, 1);
+  const creado = ll.find(l => l.metodo === "POST" && l.url.includes("/agenda_temas"));
+  assert.ok(creado);
+  assert.equal(JSON.parse(creado.body)[0].urgente, true);
+  assert.ok(ll.find(l => l.metodo === "PATCH" && l.url.includes("/agenda_titulares?id=in.(41)")));
+});
