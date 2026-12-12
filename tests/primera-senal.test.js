@@ -119,6 +119,12 @@ test("la corrida manda la primera señal y marca el tema como avisado", async (t
   assert.equal(ll.filter(l => l.url.startsWith("https://graph.facebook.com")).length, 0);
 });
 
+test("Google Noticias no duplica El Heraldo (feed en otro dominio)", () => {
+  const xml = `<rss><channel><item><title>Corte de agua - El Heraldo</title><link>https://news.google.com/x</link><pubDate>${new Date().toUTCString()}</pubDate><source url="https://www.elheraldo.com.ar">elheraldo.com.ar</source></item></channel></rss>`;
+  const core = require("../netlify/lib/agenda-core");
+  assert.strictEqual(core.parseGoogleNews(xml, { source: "Google Noticias", city: "Concordia" }, { dominios: ["elheraldo.com.ar"], nombres: [] }).length, 0);
+});
+
 test("la corrida con IA llama a la clasificación y crea el tema", async (t) => {
   const ahora = Date.now();
   process.env.ANTHROPIC_API_KEY = "k";
