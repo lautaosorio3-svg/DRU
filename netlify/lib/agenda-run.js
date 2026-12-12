@@ -1,6 +1,7 @@
 // IO de "Agenda ahora": lee fuentes, guarda en Supabase y clasifica con Haiku.
 // La lógica pura vive en agenda-core.js.
 const core = require("./agenda-core");
+const avisos = require("./avisos-core");
 const { enviarPush } = require("./push");
 const { FEEDS, parseFeed, checkAlertas } = require("../functions/rss-trends");
 
@@ -147,6 +148,48 @@ async function clasificar(titulares, temas) {
   return core.parseClassification(uso && uso.input, titulares.length, temas);
 }
 
+// Puntaje de la IA para cada candidato a aviso (una sola llamada por corrida, solo si hay candidatos).
+async function puntuar(candidatos, recientes) {
+  const key = process.env.ANTHROPIC_API_KEY_drudigital || process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("API key de Anthropic no configurada");
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: MODELO,
+      max_tokens: 1500,
+      thinking: { type: "disabled" },
+      tools: [avisos.SCORE_TOOL],
+      tool_choice: { type: "tool", name: avisos.SCORE_TOOL.name },
+      messages: [{ role: "user", content: avisos.buildScorePrompt(candidatos, recientes) }]
+    })
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(`Anthropic ${r.status}: ${JSON.stringify(data.error || data).slice(0, 200)}`);
+  const uso = (data.content || []).find(b => b.type === "tool_use");
+  return avisos.parseScores(uso && uso.input, candidatos.length);
+}
+
+// Filtro de avisos al celular. Cada candidato se evalúa una sola vez y queda registrado en la
+// tabla avisos (enviado o no, con su puntaje y motivo). Como mucho un aviso por corrida.
+async function filtrarYAvisar(req, now, grupos) {
+  const previos = await req(`/avisos?select=clave,titulo,enviado,creado&creado=gte.${enc(isoAgo(now, 12))}&order=creado.desc&limit=500`);
+  const candidatos = avisos.armarCandidatos(grupos, now, new Set(previos.map(p => p.clave)));
+  if (!candidatos.length) return { evaluados: 0, enviados: 0, senales: 0, error: null };
+  const enviadosAntes = previos.filter(p => p.enviado);
+  const scores = await puntuar(candidatos, enviadosAntes.slice(0, 20).map(p => p.titulo));
+  const { enviar, filas } = avisos.decidir(candidatos, scores, now, enviadosAntes[0] && enviadosAntes[0].creado);
+  let p = { sent: false, reason: null };
+  if (enviar.length) {
+    p = await enviarPush(avisos.armarAviso(enviar));
+    if (!p.sent) for (const f of filas.filter(f => f.enviado)) Object.assign(f, { enviado: false, motivo: ("no se pudo enviar: " + p.reason).slice(0, 300) });
+  }
+  await req("/avisos?on_conflict=clave", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify(filas) });
+  const temas = p.sent ? enviar.filter(c => c.tipo !== "alerta").map(c => c.id) : [];
+  if (temas.length) await req(`/agenda_temas?id=in.(${temas.join(",")})`, { method: "PATCH", body: JSON.stringify({ aviso_enviado: true }) });
+  return { evaluados: filas.length, enviados: p.sent ? 1 : 0, senales: p.sent ? enviar.filter(c => c.tipo === "senal").length : 0, error: enviar.length && !p.sent ? p.reason : null };
+}
+
 async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos, alcances = [], urgentes = [] }) {
   const grupos = new Map(); // "id:123" | "ref:N1" → titulares
   for (const a of asignaciones) {
@@ -234,10 +277,11 @@ async function runRecolector(now = Date.now(), { ig = true, clasificar: conIA = 
 
   const { fuentes, fallidas, items } = await fetchAll({ ig });
   // Alertas por palabra sobre todas las fuentes (antes eran solo 9 medios y una vez por hora).
-  let alertas = 0, errorAlertas = null;
+  let alertas = 0, errorAlertas = null, nuevasAlertas = [];
   try {
     const r = await checkAlertas(24, items.filter(i => !i.es_dru));
-    alertas = (r.alertas || []).length;
+    nuevasAlertas = r.alertas || [];
+    alertas = nuevasAlertas.length;
   } catch (e) {
     errorAlertas = e.message;
   }
@@ -264,45 +308,33 @@ async function runRecolector(now = Date.now(), { ig = true, clasificar: conIA = 
 
   const agenda = await leerAgenda(req, now, core.VENTANA_CALIENTE_H);
   const avisoIds = core.temasParaAviso(agenda);
+  const calientes = agenda.filter(t => avisoIds.includes(t.id));
+  // Mail de temas calientes (solo si AVISOS_EMAIL está cargado). El aviso al celular va por el filtro de abajo.
   let avisos = 0, errorAviso = null;
-  if (avisoIds.length) {
-    const temasAviso = agenda.filter(t => avisoIds.includes(t.id));
-    const [r, p] = await Promise.all([
-      enviarAviso(temasAviso),
-      enviarPush({
-        titulo: temasAviso.length === 1 ? "Tema caliente sin cubrir" : `${temasAviso.length} temas calientes sin cubrir`,
-        texto: temasAviso.map(t => t.titulo).join(" · "),
-        url: "/?pagina=agenda",
-        tag: "dru-agenda"
-      })
-    ]);
-    if (r.sent || p.sent) {
-      // Solo se marca lo que realmente se avisó; si no se envió, se reintenta en la próxima corrida.
+  if (calientes.length) {
+    const r = await enviarAviso(calientes);
+    if (r.sent) {
       await req(`/agenda_temas?id=in.(${avisoIds.join(",")})`, { method: "PATCH", body: JSON.stringify({ aviso_enviado: true }) });
       avisos = avisoIds.length;
     } else {
-      errorAviso = [r.reason, p.reason].filter(Boolean).join(" / ");
+      errorAviso = r.reason;
     }
   }
 
-  // Primera señal: un tema local urgente que publicó un solo medio o cuenta y DRU no tiene.
-  let senales = 0;
-  const marcar = [];
-  for (const t of core.temasPrimeraSenal(agenda, now)) {
-    const p = await enviarPush({ titulo: `Primera señal: ${t.primera_fuente}`, texto: t.titulo, url: "/?pagina=agenda", tag: `dru-senal-${t.id}` });
-    if (p.sent) marcar.push(t.id);
-    else errorAviso = errorAviso || p.reason;
-  }
-  if (marcar.length) {
-    await req(`/agenda_temas?id=in.(${marcar.join(",")})`, { method: "PATCH", body: JSON.stringify({ aviso_enviado: true }) });
-    senales = marcar.length;
+  // Aviso al celular: alertas nuevas, temas calientes y primeras señales pasan por el filtro con puntaje.
+  let senales = 0, push = null;
+  try {
+    push = await filtrarYAvisar(req, now, { alertas: nuevasAlertas, calientes, senales: core.temasPrimeraSenal(agenda, now) });
+    senales = push.senales;
+  } catch (e) {
+    push = { error: e.message }; // sin registrar: se reintenta en la próxima corrida mientras la nota siga fresca
   }
 
   const d7 = enc(isoAgo(now, 24 * 7));
   await req(`/agenda_titulares?publicado=lt.${d7}`, { method: "DELETE" });
   await req(`/agenda_temas?ultimo_visto=lt.${d7}`, { method: "DELETE" });
 
-  return { configured: true, fuentes, fallidas, nuevos: nuevos.length, alertas, errorAlertas, pendientes: pendientes.length, clasificados, avisos, senales, errorAviso, errorIA, ms: Date.now() - t0 };
+  return { configured: true, fuentes, fallidas, nuevos: nuevos.length, alertas, errorAlertas, pendientes: pendientes.length, clasificados, avisos, senales, push, errorAviso, errorIA, ms: Date.now() - t0 };
 }
 
 async function obtenerAgenda(horas) {

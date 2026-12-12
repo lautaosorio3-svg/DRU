@@ -206,6 +206,12 @@ alter table agenda_temas enable row level security;
 alter table agenda_titulares enable row level security;
 ```
 
+### Registro de avisos al celular
+
+El filtro que decide qué alertas y temas avisan al celular guarda cada decisión
+(enviado o no, puntaje y motivo) en la tabla `avisos`. El bloque está en
+`docs/sql/avisos.sql`.
+
 ---
 
 ## Carnaval — plantel y marcas

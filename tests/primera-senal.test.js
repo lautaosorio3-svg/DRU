@@ -89,11 +89,15 @@ function simularCorrida(t, { temas, titulares }) {
   process.env.SUPABASE_SERVICE_KEY = "k";
   process.env.VAPID_PUBLIC_KEY = "pub";
   process.env.VAPID_PRIVATE_KEY = "priv";
-  t.after(() => { delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; });
+  process.env.ANTHROPIC_API_KEY = "k";
+  t.after(() => { delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; delete process.env.ANTHROPIC_API_KEY; });
   const ll = [];
   t.mock.method(globalThis, "fetch", async (url, opts = {}) => {
     const metodo = opts.method || "GET";
     ll.push({ url, metodo, body: opts.body });
+    if (url.startsWith("https://api.anthropic.com")) {
+      return new Response(JSON.stringify({ content: [{ type: "tool_use", name: "puntuar_avisos", input: { notas: [{ n: 0, puntaje: 8, repetida: false, motivo: "incendio en curso" }] } }] }));
+    }
     if (!url.includes("supabase")) return new Response("<rss></rss>");
     if (metodo !== "GET") return new Response("");
     if (url.includes("/push_suscripciones")) return new Response(JSON.stringify([{ endpoint: "https://push.example/1", p256dh: "a", auth: "b" }]));
@@ -116,6 +120,9 @@ test("la corrida manda la primera señal y marca el tema como avisado", async (t
   const marca = ll.find(l => l.metodo === "PATCH" && l.url.includes("/agenda_temas?id=in.(9)"));
   assert.ok(marca);
   assert.deepEqual(JSON.parse(marca.body), { aviso_enviado: true });
+  const registro = JSON.parse(ll.find(l => l.metodo === "POST" && l.url.includes("/avisos")).body);
+  assert.equal(registro[0].clave, "senal:9");
+  assert.equal(registro[0].enviado, true);
   assert.equal(ll.filter(l => l.url.startsWith("https://graph.facebook.com")).length, 0);
 });
 
