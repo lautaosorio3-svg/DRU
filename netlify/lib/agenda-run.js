@@ -86,7 +86,8 @@ function conocidos() {
   const directos = [...FEEDS, ...EXTRA_RSS, ...SITEMAPS, DRU];
   const host = (u) => new URL(u).hostname.replace(/^www\./, "");
   return {
-    dominios: [...directos.map(m => host(m.url)), "diarioriouruguay.com"],
+    // El Heraldo publica su feed en otro dominio; Google Noticias lo lista como elheraldo.com.ar.
+    dominios: [...directos.map(m => host(m.url)), "diarioriouruguay.com", "elheraldo.com.ar"],
     nombres: [...directos.map(m => m.source), ...core.parseIGCuentas(IG_CUENTAS_FIJAS).map(c => c.source), "Diario Río Uruguay"]
   };
 }
