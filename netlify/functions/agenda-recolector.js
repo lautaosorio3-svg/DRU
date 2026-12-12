@@ -1,10 +1,11 @@
-// Función programada (cada 15 min, ver netlify.toml): recolecta titulares
-// de los medios entrerrianos y los agrupa en temas para "Agenda ahora".
-const { runRecolector } = require("../lib/agenda-run");
+// Función programada (cada 5 min, ver netlify.toml): recolecta titulares de los medios
+// entrerrianos, revisa las alertas por palabra y agrupa en temas para "Agenda ahora".
+const { runRecolector, planCorrida } = require("../lib/agenda-run");
 
 exports.handler = async () => {
   try {
-    const r = await runRecolector();
+    const now = Date.now();
+    const r = await runRecolector(now, planCorrida(now));
     console.log("agenda-recolector:", JSON.stringify(r));
     return { statusCode: 200, body: JSON.stringify(r) };
   } catch (err) {

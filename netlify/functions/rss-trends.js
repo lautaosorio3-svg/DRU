@@ -106,7 +106,8 @@ function avisosDeAlertas(alertas) {
 }
 
 // Matchea titulares contra keywords vigiladas y guarda alertas nuevas (dedupe por link).
-async function checkAlertas(hours = 24) {
+// Sin items, lee todas las fuentes de la Agenda (medios, Google Noticias e Instagram).
+async function checkAlertas(hours = 24, items = null) {
   if (!supaConfigured()) return { configured: false, alertas: [] };
   const base = process.env.SUPABASE_URL.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "") + "/rest/v1";
 
@@ -118,7 +119,9 @@ async function checkAlertas(hours = 24) {
   }).filter(k => k.partes.length);
   if (!keywords.length) return { configured: true, alertas: [], keywords: 0 };
 
-  const items = await fetchAllFeeds(hours);
+  if (!items) items = (await require("../lib/agenda-run").fetchAll()).items.filter(i => !i.es_dru);
+  const cutoff = Date.now() - hours * 3600e3;
+  items = items.filter(i => !i.date || new Date(i.date).getTime() >= cutoff);
   const matches = [];
   for (const it of items) {
     const t = normalize(it.title);
@@ -166,7 +169,7 @@ exports.handler = async (event) => {
   }
 };
 
-// Compartido con rss-alertas.js (función programada)
+// Compartido con netlify/lib/agenda-run.js (corre cada 5 minutos)
 exports.checkAlertas = checkAlertas;
 exports.avisosDeAlertas = avisosDeAlertas;
 exports.fetchAllFeeds = fetchAllFeeds;

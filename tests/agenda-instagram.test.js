@@ -24,11 +24,13 @@ test("parseIGMedia usa la primera línea con texto como título", () => {
   assert.deepEqual(core.parseIGMedia({ error: { message: "x" } }, {}), []);
 });
 
-test("la lista fija de cuentas trae los 4 medios", () => {
+test("la lista fija de cuentas trae los medios y los organismos de la región", () => {
   const { IG_CUENTAS_FIJAS } = require("../netlify/lib/agenda-run");
   const core = require("../netlify/lib/agenda-core");
   const c = core.parseIGCuentas(IG_CUENTAS_FIJAS);
-  assert.deepEqual(c.map(x => x.usuario), ["eloncecom", "unoentrerios", "concordia24noticias", "despertarentrerriano"]);
+  assert.deepEqual(c.slice(0, 4).map(x => x.usuario), ["eloncecom", "unoentrerios", "concordia24noticias", "despertarentrerriano"]);
+  assert.ok(["concordia.municipalidad", "policiadeentrerios", "saltograndearg", "cafesg", "intendenciadesalto"].every(u => c.some(x => x.usuario === u)));
+  assert.equal(c.find(x => x.usuario === "heraldoonline").source, "El Heraldo"); // mismo nombre que en la web: no cuenta doble
   assert.equal(c[0].source, "El Once");
   assert.equal(c[1].source, "UNO Entre Ríos");
   assert.equal(c[2].city, "Concordia");

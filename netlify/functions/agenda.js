@@ -1,6 +1,7 @@
 // HTTP de "Agenda ahora": GET lee la agenda, POST {action:"run"} fuerza una corrida
 // (las funciones programadas no se pueden llamar por URL en producción).
-const { runRecolector, obtenerAgenda } = require("../lib/agenda-run");
+// GET ?fuentes=1 prueba todas las fuentes sin guardar nada.
+const { runRecolector, obtenerAgenda, probarFuentes } = require("../lib/agenda-run");
 
 const CORS_ORIGIN = process.env.URL || "https://dru-plataforma.netlify.app";
 const HEADERS = {
@@ -15,7 +16,9 @@ exports.handler = async (event) => {
   if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers: HEADERS, body: "" };
   try {
     if (event.httpMethod === "GET") {
-      const horas = (event.queryStringParameters || {}).horas === "24" ? 24 : 2;
+      const qs = event.queryStringParameters || {};
+      if (qs.fuentes === "1") return reply(await probarFuentes());
+      const horas = qs.horas === "24" ? 24 : 2;
       return reply(await obtenerAgenda(horas));
     }
     if (event.httpMethod === "POST") {

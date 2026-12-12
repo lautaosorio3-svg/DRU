@@ -72,8 +72,8 @@ test("parseClassification convierte grupos en asignaciones y temas nuevos", () =
   const r = core.parseClassification(input, 5, ACTIVOS);
   assert.deepEqual(r.asignaciones, [{ t: 0, temaId: 7 }, { t: 4, temaId: 7 }, { t: 1, ref: "N1" }, { t: 2, ref: "N2" }]);
   assert.deepEqual(r.nuevos, [
-    { ref: "N1", titulo: "Paro docente", categoria: "educación", alcance: null },
-    { ref: "N2", titulo: "Id inexistente → nuevo", categoria: "sociedad", alcance: null }
+    { ref: "N1", titulo: "Paro docente", categoria: "educación", alcance: null, urgente: false },
+    { ref: "N2", titulo: "Id inexistente → nuevo", categoria: "sociedad", alcance: null, urgente: false }
   ]);
 });
 
@@ -86,7 +86,7 @@ test("parseClassification corrige tema_id que no coincide con el título", () =>
   ] };
   const r = core.parseClassification(input, 4, ACTIVOS);
   assert.deepEqual(r.asignaciones, [{ t: 0, temaId: 8 }, { t: 1, ref: "N1" }, { t: 2, temaId: 7 }, { t: 3, temaId: 8 }]);
-  assert.deepEqual(r.nuevos, [{ ref: "N1", titulo: "Wanda Nara y la China Suárez", categoria: "sociedad", alcance: null }]);
+  assert.deepEqual(r.nuevos, [{ ref: "N1", titulo: "Wanda Nara y la China Suárez", categoria: "sociedad", alcance: null, urgente: false }]);
 });
 
 test("parseClassification acepta grupos serializados como texto", () => {

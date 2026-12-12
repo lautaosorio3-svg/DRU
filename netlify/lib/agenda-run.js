@@ -2,7 +2,7 @@
 // La lógica pura vive en agenda-core.js.
 const core = require("./agenda-core");
 const { enviarPush } = require("./push");
-const { FEEDS, parseFeed } = require("../functions/rss-trends");
+const { FEEDS, parseFeed, checkAlertas } = require("../functions/rss-trends");
 
 const MODELO = "claude-haiku-5-5";
 const LOTE = 40;
@@ -12,7 +12,16 @@ const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 const EXTRA_RSS = [
   { source: "El Argentino", city: "Gualeguaychú", url: "https://www.elargentino.com.ar/feed/" },
   { source: "El Diario", city: "Paraná", url: "https://www.eldiario.com.ar/feed/" },
-  { source: "Concordia Hoy", city: "Concordia", url: "https://www.concordiahoy.com/feed/" }
+  { source: "Concordia Hoy", city: "Concordia", url: "https://www.concordiahoy.com/feed/" },
+  // Sumados el 12/12/2026.
+  { source: "Concordia Directo", city: "Concordia", url: "https://concordiadirecto.com/feed/" },
+  { source: "El Pueblo", city: "Salto (UY)", url: "https://elpueblodigital.uy/feed/" }
+];
+// Google Noticias: lo que publican sobre la región otros medios que no leemos directo.
+const GN = (q) => "https://news.google.com/rss/search?" + new URLSearchParams({ q: q + " when:1d", hl: "es-419", gl: "AR", ceid: "AR:es-419" });
+const GOOGLE_NEWS = [
+  { source: "Google Noticias", city: "Concordia", url: GN('Concordia "Entre Ríos"') },
+  { source: "Google Noticias", city: "Salto Grande", url: GN('"Salto Grande" OR Chajarí OR "Los Charrúas" OR "Puerto Yeruá"') }
 ];
 const SITEMAPS = [
   { source: "El Once", city: "Paraná", url: "https://elonce.com/sitemap-news.xml" },
@@ -21,8 +30,15 @@ const SITEMAPS = [
   { source: "Máxima Online", city: "Entre Ríos", url: "https://www.maximaonline.com.ar/sitemap-news.xml" },
   { source: "El Entre Ríos", city: "Entre Ríos", url: "https://www.elentrerios.com/sitemap-news.xml" }
 ];
-// Cuentas de Instagram de otros medios. AGENDA_IG_CUENTAS en Netlify, si está cargada, reemplaza esta lista.
-const IG_CUENTAS_FIJAS = "eloncecom:El Once:Paraná; unoentrerios:UNO Entre Ríos:Paraná; concordia24noticias:Concordia 24 Noticias:Concordia; despertarentrerriano:Despertar Entrerriano:Concordia";
+// Cuentas de Instagram de medios y organismos. AGENDA_IG_CUENTAS en Netlify, si está cargada, suma cuentas a esta lista.
+const IG_CUENTAS_FIJAS = [
+  "eloncecom:El Once:Paraná", "unoentrerios:UNO Entre Ríos:Paraná", "concordia24noticias:Concordia 24 Noticias:Concordia", "despertarentrerriano:Despertar Entrerriano:Concordia",
+  // Sumadas el 12/12/2026.
+  "heraldoonline:El Heraldo:Concordia", "elpueblodigital.uy:El Pueblo:Salto (UY)",
+  "concordia.municipalidad:Municipalidad de Concordia:Concordia", "concejodeliberanteconcordia:Concejo Deliberante de Concordia:Concordia",
+  "saltograndearg:Salto Grande:Concordia", "saltograndeuru:Salto Grande:Concordia", "cafesg:CAFESG:Concordia",
+  "policiadeentrerios:Policía de Entre Ríos:Entre Ríos", "gobiernoer:Gobierno de Entre Ríos:Paraná", "intendenciadesalto:Intendencia de Salto:Salto (UY)"
+].join("; ");
 const DRU = { source: "DRU", city: "Concordia", url: "https://www.diarioriouruguay.com/sitemap-news.xml" };
 
 const enc = encodeURIComponent;
@@ -59,18 +75,39 @@ async function fetchIG(cuenta) {
   }
 }
 
-async function fetchAll() {
+function cuentasIG() {
+  if (!process.env.META_ACCESS_TOKEN || !process.env.META_IG_USER_ID) return [];
+  const vistas = new Set();
+  return core.parseIGCuentas(IG_CUENTAS_FIJAS + ";" + (process.env.AGENDA_IG_CUENTAS || ""))
+    .filter(c => !vistas.has(c.usuario.toLowerCase()) && vistas.add(c.usuario.toLowerCase()));
+}
+
+// Medios que ya leemos directo: Google Noticias los descarta para no contarlos dos veces.
+function conocidos() {
+  const directos = [...FEEDS, ...EXTRA_RSS, ...SITEMAPS, DRU];
+  const host = (u) => new URL(u).hostname.replace(/^www\./, "");
+  return {
+    dominios: [...directos.map(m => host(m.url)), "diarioriouruguay.com"],
+    nombres: [...directos.map(m => m.source), ...core.parseIGCuentas(IG_CUENTAS_FIJAS).map(c => c.source), "Diario Río Uruguay"]
+  };
+}
+
+// ig: false deja afuera Instagram (Meta limita las consultas por hora).
+async function fetchAll({ ig = true } = {}) {
+  const k = conocidos();
   const jobs = [
     ...FEEDS.map(m => [m, parseFeed]),
     ...EXTRA_RSS.map(m => [m, parseFeed]),
     ...SITEMAPS.map(m => [m, core.parseSitemapNews]),
+    ...GOOGLE_NEWS.map(m => [m, (xml, meta) => core.parseGoogleNews(xml, meta, k)]),
     [DRU, core.parseSitemapNews]
   ];
-  const cuentasIG = process.env.META_ACCESS_TOKEN && process.env.META_IG_USER_ID ? core.parseIGCuentas(process.env.AGENDA_IG_CUENTAS || IG_CUENTAS_FIJAS) : [];
-  const res = await Promise.all([...jobs.map(([m, p]) => fetchSource(m, p)), ...cuentasIG.map(fetchIG)]);
+  const cuentas = ig ? cuentasIG() : [];
+  const res = await Promise.all([...jobs.map(([m, p]) => fetchSource(m, p)), ...cuentas.map(fetchIG)]);
   return {
-    fuentes: jobs.length + cuentasIG.length,
+    fuentes: jobs.length + cuentas.length,
     fallidas: res.filter(r => !r.ok).map(r => `${r.source} (${r.error})`),
+    detalle: res.map(r => ({ fuente: r.source, ok: r.ok, titulares: r.items.length, error: r.error || null })),
     items: res.flatMap(r => r.items.map(i => ({ ...i, es_dru: i.source === DRU.source })))
   };
 }
@@ -110,7 +147,7 @@ async function clasificar(titulares, temas) {
   return core.parseClassification(uso && uso.input, titulares.length, temas);
 }
 
-async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos, alcances = [] }) {
+async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos, alcances = [], urgentes = [] }) {
   const grupos = new Map(); // "id:123" | "ref:N1" → titulares
   for (const a of asignaciones) {
     const key = a.temaId != null ? "id:" + a.temaId : "ref:" + a.ref;
@@ -123,7 +160,7 @@ async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos, alc
   if (usados.length) {
     const filas = usados.map(n => {
       const f = fechas(grupos.get("ref:" + n.ref));
-      return { titulo: n.titulo, categoria: n.categoria, alcance: n.alcance, primer_visto: f[0], ultimo_visto: f[f.length - 1] };
+      return { titulo: n.titulo, categoria: n.categoria, alcance: n.alcance, urgente: !!n.urgente, primer_visto: f[0], ultimo_visto: f[f.length - 1] };
     });
     const creados = await req("/agenda_temas", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(filas) });
     usados.forEach((n, i) => refToId.set(n.ref, creados[i].id));
@@ -142,6 +179,9 @@ async function aplicarClasificacion(req, pendientes, { asignaciones, nuevos, alc
   for (const { temaId, alcance } of alcances) {
     ops.push(req(`/agenda_temas?id=eq.${temaId}&alcance=is.null`, { method: "PATCH", body: JSON.stringify({ alcance }) }));
   }
+  if (urgentes.length) {
+    ops.push(req(`/agenda_temas?id=in.(${[...new Set(urgentes)].join(",")})&urgente=eq.false`, { method: "PATCH", body: JSON.stringify({ urgente: true }) }));
+  }
   await Promise.all(ops);
   return asignaciones.length;
 }
@@ -150,7 +190,7 @@ async function leerAgenda(req, now, horas) {
   const d24 = enc(isoAgo(now, 24));
   const [titulares, temas] = await Promise.all([
     req(`/agenda_titulares?select=tema_id,titulo,fuente,ciudad,link,publicado,es_dru&tema_id=not.is.null&publicado=gte.${d24}&order=publicado.desc&limit=1000`),
-    req(`/agenda_temas?select=id,titulo,categoria,alcance,aviso_enviado&ultimo_visto=gte.${d24}&order=ultimo_visto.desc&limit=1000`)
+    req(`/agenda_temas?select=id,titulo,categoria,alcance,urgente,aviso_enviado&ultimo_visto=gte.${d24}&order=ultimo_visto.desc&limit=1000`)
   ]);
   return core.computeAgenda(titulares, temas, now, horas);
 }
@@ -178,13 +218,28 @@ async function enviarAviso(temas) {
   }
 }
 
-async function runRecolector(now = Date.now()) {
+// Qué hace cada corrida programada (cada 5 min): medios y alertas siempre;
+// Instagram y la clasificación con IA cada 15 min, como antes, así no sube el gasto.
+function planCorrida(now) {
+  const cada15 = new Date(now).getUTCMinutes() % 15 < 5;
+  return { ig: cada15, clasificar: cada15 };
+}
+
+async function runRecolector(now = Date.now(), { ig = true, clasificar = true } = {}) {
   const req = supa();
   if (!req) return { configured: false };
   const t0 = Date.now();
   const d24 = enc(isoAgo(now, 24));
 
-  const { fuentes, fallidas, items } = await fetchAll();
+  const { fuentes, fallidas, items } = await fetchAll({ ig });
+  // Alertas por palabra sobre todas las fuentes (antes eran solo 9 medios y una vez por hora).
+  let alertas = 0, errorAlertas = null;
+  try {
+    const r = await checkAlertas(24, items.filter(i => !i.es_dru));
+    alertas = (r.alertas || []).length;
+  } catch (e) {
+    errorAlertas = e.message;
+  }
   const existentes = await req(`/agenda_titulares?select=link&publicado=gte.${d24}&order=publicado.desc&limit=1000`);
   const nuevos = core.selectNew(items, new Set(existentes.map(x => x.link)), now, 24);
   if (nuevos.length) {
@@ -196,7 +251,7 @@ async function runRecolector(now = Date.now()) {
   }
 
   let clasificados = 0, errorIA = null;
-  const pendientes = await req(`/agenda_titulares?select=id,titulo,fuente,publicado&tema_id=is.null&publicado=gte.${d24}&order=publicado.desc&limit=${LOTE}`);
+  const pendientes = clasificar ? await req(`/agenda_titulares?select=id,titulo,fuente,publicado&tema_id=is.null&publicado=gte.${d24}&order=publicado.desc&limit=${LOTE}`) : [];
   if (pendientes.length) {
     try {
       const temas = await req(`/agenda_temas?select=id,titulo,categoria&ultimo_visto=gte.${d24}&order=ultimo_visto.desc&limit=300`);
@@ -229,11 +284,24 @@ async function runRecolector(now = Date.now()) {
     }
   }
 
+  // Primera señal: un tema local urgente que publicó un solo medio o cuenta y DRU no tiene.
+  let senales = 0;
+  const marcar = [];
+  for (const t of core.temasPrimeraSenal(agenda, now)) {
+    const p = await enviarPush({ titulo: `Primera señal: ${t.primera_fuente}`, texto: t.titulo, url: "/?pagina=agenda", tag: `dru-senal-${t.id}` });
+    if (p.sent) marcar.push(t.id);
+    else errorAviso = errorAviso || p.reason;
+  }
+  if (marcar.length) {
+    await req(`/agenda_temas?id=in.(${marcar.join(",")})`, { method: "PATCH", body: JSON.stringify({ aviso_enviado: true }) });
+    senales = marcar.length;
+  }
+
   const d7 = enc(isoAgo(now, 24 * 7));
   await req(`/agenda_titulares?publicado=lt.${d7}`, { method: "DELETE" });
   await req(`/agenda_temas?ultimo_visto=lt.${d7}`, { method: "DELETE" });
 
-  return { configured: true, fuentes, fallidas, nuevos: nuevos.length, pendientes: pendientes.length, clasificados, avisos, errorAviso, errorIA, ms: Date.now() - t0 };
+  return { configured: true, fuentes, fallidas, nuevos: nuevos.length, alertas, errorAlertas, pendientes: pendientes.length, clasificados, avisos, senales, errorAviso, errorIA, ms: Date.now() - t0 };
 }
 
 async function obtenerAgenda(horas) {
@@ -242,4 +310,10 @@ async function obtenerAgenda(horas) {
   return { configured: true, temas: await leerAgenda(req, Date.now(), horas) };
 }
 
-module.exports = { IG_CUENTAS_FIJAS, runRecolector, obtenerAgenda };
+// Prueba de fuentes sin guardar nada: cuántos titulares trae cada una y cuáles fallan.
+async function probarFuentes() {
+  const { fuentes, detalle } = await fetchAll({ ig: true });
+  return { fuentes, fallidas: detalle.filter(d => !d.ok || !d.titulares).length, detalle };
+}
+
+module.exports = { IG_CUENTAS_FIJAS, fetchAll, planCorrida, runRecolector, obtenerAgenda, probarFuentes };
