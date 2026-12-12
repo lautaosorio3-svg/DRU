@@ -1,6 +1,9 @@
 // Lógica pura de "Agenda ahora": sin red ni base de datos, testeable con `npm test`.
 
 const CATEGORIAS = ["política", "economía", "policiales", "judiciales", "salud", "educación", "clima y servicios", "sociedad", "deportes", "cultura", "rutina"];
+// Alcance del tema. Solo lo local (Concordia y región de Salto Grande) y lo provincial (Entre Ríos) genera avisos.
+const ALCANCES = ["local", "provincial", "nacional", "internacional"];
+const ALCANCES_AVISO = ["local", "provincial"];
 const UMBRAL_MEDIOS = 3;      // fuentes distintas (no DRU) para considerar un tema "caliente"
 const VENTANA_CALIENTE_H = 2; // en cuántas horas
 
@@ -76,9 +79,10 @@ const CLASSIFY_TOOL = {
             tema_id: { type: ["integer", "null"], description: "Número del tema activo (#123 → 123) o null si es un tema nuevo." },
             titulo: { type: "string", description: "Para temas nuevos: título neutro y descriptivo del hecho, máx 80 caracteres. Para temas activos: repetí el título." },
             categoria: { type: "string", enum: CATEGORIAS },
+            alcance: { type: "string", enum: ALCANCES, description: "local: Concordia y región de Salto Grande. provincial: resto de Entre Ríos. nacional / internacional: todo lo demás." },
             titulares: { type: "array", items: { type: "string", pattern: "^T\\d+$" }, description: "Ids de los titulares nuevos de este tema (T0, T5…)." }
           },
-          required: ["tema_id", "titulo", "categoria", "titulares"]
+          required: ["tema_id", "titulo", "categoria", "alcance", "titulares"]
         }
       }
     },
@@ -103,6 +107,11 @@ Reglas:
 - Si no, creá un grupo con tema_id null. Varios titulares nuevos del mismo hecho van en el mismo grupo nuevo.
 - Título de tema nuevo: neutro y descriptivo, máx 80 caracteres, sin datos que no estén en los titulares.
 - Categoría "rutina": información de servicio repetitiva (pronóstico diario, loterías, cronogramas de pago, farmacias de turno).
+- Alcance (lo decide el hecho, no el medio que lo publica):
+  · "local": pasa en Concordia o en la región de Salto Grande (Federación, Chajarí, Los Charrúas, Puerto Yeruá, el lago y la represa).
+  · "provincial": pasa en otra parte de Entre Ríos o es del gobierno, la Justicia, la Legislatura o los gremios entrerrianos.
+  · "nacional": Argentina fuera de Entre Ríos, gobierno nacional, Congreso, fútbol y espectáculos del país. Una medida nacional solo es "provincial" si el titular habla de su efecto concreto en Entre Ríos.
+  · "internacional": otros países.
 
 Respondé usando la herramienta agrupar_titulares.`;
 }
@@ -139,7 +148,7 @@ function parseClassification(input, n, temas) {
   if (typeof grupos === "string") { try { grupos = JSON.parse(grupos); } catch { grupos = null; } }
   if (!Array.isArray(grupos)) throw new Error("Respuesta de clasificación sin grupos");
   const usados = new Set();
-  const asignaciones = [], nuevos = [];
+  const asignaciones = [], nuevos = [], alcances = [];
   for (const g of grupos) {
     const ts = (g && Array.isArray(g.titulares) ? g.titulares : [])
       .map(x => /^T(\d+)$/.exec(String(x)))
@@ -151,16 +160,18 @@ function parseClassification(input, n, temas) {
       });
     if (!ts.length) continue;
     const temaId = resolverTema(g, temas);
+    const alcance = ALCANCES.includes(g.alcance) ? g.alcance : null;
     if (temaId !== null) {
       ts.forEach(t => asignaciones.push({ t, temaId }));
+      if (alcance) alcances.push({ temaId, alcance });
     } else {
       const ref = "N" + (nuevos.length + 1);
       const categoria = CATEGORIAS.includes(g.categoria) ? g.categoria : "sociedad";
-      nuevos.push({ ref, titulo: String(g.titulo || "Tema sin título").slice(0, 120), categoria });
+      nuevos.push({ ref, titulo: String(g.titulo || "Tema sin título").slice(0, 120), categoria, alcance });
       ts.forEach(t => asignaciones.push({ t, ref }));
     }
   }
-  return { asignaciones, nuevos };
+  return { asignaciones, nuevos, alcances };
 }
 
 function computeAgenda(titulares, temas, now, horas) {
@@ -183,6 +194,8 @@ function computeAgenda(titulares, temas, now, horas) {
       id: tema.id,
       titulo: tema.titulo,
       categoria: tema.categoria,
+      alcance: tema.alcance || null,
+      regional: ALCANCES_AVISO.includes(tema.alcance),
       aviso_enviado: !!tema.aviso_enviado,
       medios_ventana: fuentes(ajenos.filter(t => ms(t.publicado) >= desde)),
       medios_total: fuentes(ajenos),
@@ -198,7 +211,7 @@ function computeAgenda(titulares, temas, now, horas) {
 }
 
 function temasParaAviso(agenda) {
-  return agenda.filter(t => t.caliente && !t.cubierto_dru && !t.aviso_enviado).map(t => t.id);
+  return agenda.filter(t => t.caliente && t.regional && !t.cubierto_dru && !t.aviso_enviado).map(t => t.id);
 }
 
 const escHtml = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -223,4 +236,4 @@ function armarAvisoEmail(temas) {
   return { subject, html };
 }
 
-module.exports = { CATEGORIAS, UMBRAL_MEDIOS, VENTANA_CALIENTE_H, CLASSIFY_TOOL, parseSitemapNews, selectNew, buildClassifyPrompt, parseClassification, computeAgenda, temasParaAviso, armarAvisoEmail, parseIGCuentas, parseIGMedia };
+module.exports = { CATEGORIAS, ALCANCES, UMBRAL_MEDIOS, VENTANA_CALIENTE_H, CLASSIFY_TOOL, parseSitemapNews, selectNew, buildClassifyPrompt, parseClassification, computeAgenda, temasParaAviso, armarAvisoEmail, parseIGCuentas, parseIGMedia };

@@ -37,6 +37,27 @@ test("CLASSIFY_TOOL restringe categorías e ids de titulares", () => {
   const g = core.CLASSIFY_TOOL.input_schema.properties.grupos.items.properties;
   assert.deepEqual(g.categoria.enum, core.CATEGORIAS);
   assert.equal(g.titulares.items.pattern, "^T\\d+$");
+  assert.deepEqual(g.alcance.enum, ["local", "provincial", "nacional", "internacional"]);
+  assert.ok(core.CLASSIFY_TOOL.input_schema.properties.grupos.items.required.includes("alcance"));
+});
+
+test("buildClassifyPrompt explica el alcance local, provincial y nacional", () => {
+  const p = core.buildClassifyPrompt([{ titulo: "Paro docente", fuente: "UNO" }], []);
+  assert.match(p, /"local": pasa en Concordia o en la región de Salto Grande/);
+  assert.match(p, /"provincial"/);
+  assert.match(p, /"nacional"/);
+});
+
+test("parseClassification guarda el alcance de temas nuevos y activos", () => {
+  const input = { grupos: [
+    { tema_id: 7, titulo: "Temporal en Entre Ríos", categoria: "clima y servicios", alcance: "provincial", titulares: ["T0"] },
+    { tema_id: null, titulo: "Murió un exarquero de Boca", categoria: "deportes", alcance: "nacional", titulares: ["T1"] },
+    { tema_id: null, titulo: "Expo Navidad en Concordia", categoria: "sociedad", alcance: "local", titulares: ["T2"] },
+    { tema_id: null, titulo: "Sin alcance válido", categoria: "sociedad", alcance: "mundial", titulares: ["T3"] }
+  ] };
+  const r = core.parseClassification(input, 4, ACTIVOS);
+  assert.deepEqual(r.alcances, [{ temaId: 7, alcance: "provincial" }]);
+  assert.deepEqual(r.nuevos.map(n => n.alcance), ["nacional", "local", null]);
 });
 
 const ACTIVOS = [{ id: 7, titulo: "Temporal en Entre Ríos" }, { id: 8, titulo: "Juegos Evita de Adultos Mayores en Concordia" }];
@@ -51,8 +72,8 @@ test("parseClassification convierte grupos en asignaciones y temas nuevos", () =
   const r = core.parseClassification(input, 5, ACTIVOS);
   assert.deepEqual(r.asignaciones, [{ t: 0, temaId: 7 }, { t: 4, temaId: 7 }, { t: 1, ref: "N1" }, { t: 2, ref: "N2" }]);
   assert.deepEqual(r.nuevos, [
-    { ref: "N1", titulo: "Paro docente", categoria: "educación" },
-    { ref: "N2", titulo: "Id inexistente → nuevo", categoria: "sociedad" }
+    { ref: "N1", titulo: "Paro docente", categoria: "educación", alcance: null },
+    { ref: "N2", titulo: "Id inexistente → nuevo", categoria: "sociedad", alcance: null }
   ]);
 });
 
@@ -65,7 +86,7 @@ test("parseClassification corrige tema_id que no coincide con el título", () =>
   ] };
   const r = core.parseClassification(input, 4, ACTIVOS);
   assert.deepEqual(r.asignaciones, [{ t: 0, temaId: 8 }, { t: 1, ref: "N1" }, { t: 2, temaId: 7 }, { t: 3, temaId: 8 }]);
-  assert.deepEqual(r.nuevos, [{ ref: "N1", titulo: "Wanda Nara y la China Suárez", categoria: "sociedad" }]);
+  assert.deepEqual(r.nuevos, [{ ref: "N1", titulo: "Wanda Nara y la China Suárez", categoria: "sociedad", alcance: null }]);
 });
 
 test("parseClassification acepta grupos serializados como texto", () => {
@@ -111,12 +132,20 @@ test("computeAgenda cuenta medios, cobertura DRU y caliente", () => {
   assert.deepEqual(core.computeAgenda(titulares, temas, NOW, 24).map(x => x.id), [1, 2, 3]);
 });
 
+test("computeAgenda marca como regional solo lo local y provincial", () => {
+  const temas = ["local", "provincial", "nacional", "internacional", null].map((alcance, i) => ({ id: i + 1, titulo: "T" + i, categoria: "sociedad", alcance }));
+  const titulares = temas.map(x => ({ tema_id: x.id, fuente: "UNO", ciudad: "x", titulo: "t", link: "l" + x.id, publicado: iso(H / 2), es_dru: false }));
+  const ag = core.computeAgenda(titulares, temas, NOW, 2);
+  assert.deepEqual(ag.map(x => [x.alcance, x.regional]), [["local", true], ["provincial", true], ["nacional", false], ["internacional", false], [null, false]]);
+});
+
 test("temasParaAviso: caliente, sin DRU y sin aviso previo", () => {
   const ag = [
-    { id: 1, caliente: true, cubierto_dru: false, aviso_enviado: false },
-    { id: 2, caliente: true, cubierto_dru: true, aviso_enviado: false },
-    { id: 3, caliente: true, cubierto_dru: false, aviso_enviado: true },
-    { id: 4, caliente: false, cubierto_dru: false, aviso_enviado: false }
+    { id: 1, caliente: true, regional: true, cubierto_dru: false, aviso_enviado: false },
+    { id: 2, caliente: true, regional: true, cubierto_dru: true, aviso_enviado: false },
+    { id: 3, caliente: true, regional: true, cubierto_dru: false, aviso_enviado: true },
+    { id: 4, caliente: false, regional: true, cubierto_dru: false, aviso_enviado: false },
+    { id: 5, caliente: true, regional: false, cubierto_dru: false, aviso_enviado: false }
   ];
   assert.deepEqual(core.temasParaAviso(ag), [1]);
 });

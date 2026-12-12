@@ -2607,11 +2607,12 @@ function agendaHace(iso){
   if(min<60)return"hace "+min+" min";
   const h=Math.floor(min/60);return"hace "+h+" h"+(min%60?" "+(min%60)+" min":"");
 }
-function agendaSinCubrir(){return agendaTemas.filter(t=>t.caliente&&!t.cubierto_dru).length;}
+// Solo lo local y provincial cuenta como alerta; lo nacional se lista pero no avisa.
+function agendaSinCubrir(){return agendaTemas.filter(t=>t.caliente&&t.regional&&!t.cubierto_dru).length;}
 async function updateAgendaBadge(){
   const data=await fetchAgenda(2);
   if(!data.temas)return;
-  document.getElementById("agenda-cnt").textContent=data.temas.filter(t=>t.caliente&&!t.cubierto_dru).length;
+  document.getElementById("agenda-cnt").textContent=data.temas.filter(t=>t.caliente&&t.regional&&!t.cubierto_dru).length;
 }
 async function renderAgenda(){
   const dash=document.getElementById("agenda-dashboard"),notCfg=document.getElementById("agenda-not-configured");
@@ -2655,11 +2656,12 @@ function renderAgendaList(){
     return;
   }
   list.innerHTML=temas.map(t=>{
-    const alerta=t.caliente&&!t.cubierto_dru;
+    const alerta=t.caliente&&t.regional&&!t.cubierto_dru;
     return`<div class="step" style="margin-bottom:10px;${alerta?"border-left:3px solid var(--peach-deep)":""}">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
         ${t.caliente?'<span class="tag tag--peach">🔥 Caliente</span>':""}
         <span class="tag tag--sky">${esc(t.categoria)}</span>
+        ${t.alcance?`<span class="tag tag--ghost">${esc(t.alcance)}</span>`:""}
         ${t.cubierto_dru?'<span class="tag tag--ghost">DRU ✓ cubierto</span>':'<span class="tag tag--ghost" style="color:var(--peach-deep)">Sin cubrir</span>'}
         <span class="font-mono" style="font-size:11px;color:var(--ink-4)">${t.medios_ventana} medio${t.medios_ventana!==1?"s":""} en ${agendaHoras} h · ${t.medios_total} en total · primer titular ${agendaHace(t.primer_visto)} (${esc(t.primera_fuente)})</span>
       </div>
